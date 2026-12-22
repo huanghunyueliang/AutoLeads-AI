@@ -1,12 +1,12 @@
-"""SQLite 数据层（多租户 SaaS）。
+"""数据层（多租户 SaaS，默认 SQLite，可选 MySQL）。
 
 结构：
-- 主库 data/master.db：tenants（租户/企业）、users（平台超管 + 各租户管理员/成员）、sessions、platform_activities
-- 每家租户一个独立业务库 data/tenants/tenant_<id>.db：profile / products / leads / emails / replies / orders /
-  smtp_config / llm_config / pipeline_config / oauth_outlook / sent_emails ...
+- SQLite：主库 data/master.db；每租户独立业务库 data/tenants/tenant_<id>.db
+- MySQL：主库 autoleads_master；每租户独立 database al_tenant_<id>（由 AL_MYSQL_PREFIX 控制）
 - 请求进入时由鉴权中间件把 tenant_id 写入 ContextVar，所有业务代码照常调用 db.connect() 即自动连到当前租户的库，
-  租户之间物理隔离（不同文件），互不可见。
-- 环境变量：AL_DATA_DIR 指定数据目录（自动化测试用，互不污染正式库）；
+  租户之间物理隔离（不同文件 / 不同 database），互不可见。
+- 环境变量：AL_DB_BACKEND=sqlite|mysql（默认 sqlite）；AL_MYSQL_HOST/PORT/USER/PASSWORD/DATABASE/PREFIX 配置 MySQL；
+  AL_DATA_DIR 指定 SQLite 数据目录（自动化测试用，互不污染正式库）；
   兼容旧变量 AL_DB_PATH（仅作为旧版单租户库路径用于一次性自动迁移）。
 """
 import contextvars
@@ -16,6 +16,17 @@ import re
 import shutil
 import sqlite3
 from datetime import datetime
+
+from . import mysql_adapter
+
+IS_MYSQL = mysql_adapter.is_mysql()
+if IS_MYSQL:
+    import pymysql
+    DBError = pymysql.Error
+    IntegrityError = pymysql.IntegrityError
+else:
+    DBError = sqlite3.Error
+    IntegrityError = sqlite3.IntegrityError
 
 _BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.getenv("AL_DATA_DIR") or os.path.join(_BACKEND_DIR, "data")
@@ -210,6 +221,15 @@ CREATE TABLE IF NOT EXISTS lead_activities (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_lead_activities_lead ON lead_activities(lead_id);
+CREATE TABLE IF NOT EXISTS lead_ai_analyses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lead_id INTEGER NOT NULL,
+    fit_score INTEGER DEFAULT 0,
+    analysis TEXT NOT NULL,
+    provider TEXT DEFAULT '', model TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_lead_ai_analyses_lead ON lead_ai_analyses(lead_id, id);
 CREATE TABLE IF NOT EXISTS campaigns (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT, status TEXT, step_state TEXT,
@@ -430,6 +450,10 @@ SOURCE_META = {
         "detail": "Hunter.io 企业 API：按客户官网域名检索公开收录的联系人与邮箱，保留置信度、验证状态和原始来源页；不预测邮箱。",
         "verified": 1,
     },
+    "Snov.io": {
+        "detail": "Snov.io 企业 API：按官网域名检索公开联系人并补全邮箱，只保存带可核验来源页的邮箱，保留姓名、职位与验证状态；不预测邮箱。",
+        "verified": 1,
+    },
     "AI搜索（大模型）": {
         "detail": "大模型基于企业 ICP 发现真实潜在客户官网；邮箱仅来自官网公开页面或 Hunter / Apollo，不生成或预测邮箱。",
         "verified": 0,
@@ -482,6 +506,33 @@ def tenant_db_path(tenant_id) -> str:
     return os.path.join(TENANTS_DIR, f"tenant_{int(tenant_id)}.db")
 
 
+def tenant_db_exists(tenant_id) -> bool:
+    """跨后端判断某租户业务库是否已初始化。"""
+    if IS_MYSQL:
+        c = mysql_adapter.connect_mysql(mysql_adapter.master_database())
+        try:
+            row = c.execute("SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=%s LIMIT 1",
+                            (mysql_adapter.tenant_database(tenant_id),)).fetchone()
+            return bool(row)
+        finally:
+            c.close()
+    return os.path.exists(tenant_db_path(tenant_id))
+
+
+def days_since_sql(expr: str) -> str:
+    """返回「距今天数」的跨后端 SQL 表达式（用于陈旧判断与超时任务回收）。"""
+    if IS_MYSQL:
+        return f"TIMESTAMPDIFF(DAY, ({expr}), NOW())"
+    return f"julianday('now') - julianday(({expr}))"
+
+
+def concat_sql(*parts) -> str:
+    """字符串拼接的跨后端 SQL 表达式。"""
+    if IS_MYSQL:
+        return "CONCAT(" + ", ".join(parts) + ")"
+    return " || ".join(parts)
+
+
 # ---------------- 连接 ----------------
 def _sqlite(path):
     conn = sqlite3.connect(path)
@@ -490,10 +541,17 @@ def _sqlite(path):
 
 
 def master_connect():
+    if IS_MYSQL:
+        return mysql_adapter.connect_mysql(mysql_adapter.master_database())
     return _sqlite(MASTER_DB_PATH)
 
 
 def tenant_connect(tenant_id):
+    if IS_MYSQL:
+        name = mysql_adapter.tenant_database(tenant_id)
+        if not tenant_db_exists(tenant_id):
+            init_tenant_db(tenant_id, blank=True)
+        return mysql_adapter.connect_mysql(name)
     path = tenant_db_path(tenant_id)
     if not os.path.exists(path):
         init_tenant_db(tenant_id, blank=True)
@@ -637,7 +695,7 @@ def touch_lead(conn, lead_id, advance_to=None):
                     conn.execute(
                         "INSERT INTO lead_activities(lead_id,type,content,created_at) VALUES(?,?,?,?)",
                         (lead_id, "stage", f"自动推进阶段 → {_STAGE_LABEL_ZH.get(advance_to, advance_to)}", ts))
-                except sqlite3.Error:
+                except DBError:
                     pass
                 conn.commit()
                 return
@@ -662,7 +720,7 @@ def backfill_lead_links(conn):
             if lid:
                 conn.execute("UPDATE sent_emails SET lead_id=? WHERE id=?", (lid, r["id"]))
         conn.commit()
-    except sqlite3.Error:
+    except DBError:
         pass
 
 
@@ -682,19 +740,23 @@ def backfill_customers(conn):
         for lid in ids:
             promote_to_customer(conn, lid, ts)
         conn.commit()
-    except sqlite3.Error:
+    except DBError:
         pass
 
 
 # ---------------- 租户库初始化 ----------------
 def init_tenant_db(tenant_id, blank=False, company="", seed_profile=None, seed_products=None):
     """创建/补齐某租户的业务库。blank=True 时只建空表（新开通的客户）；seed_* 用于默认/迁移租户。"""
+    if IS_MYSQL:
+        from . import mysql_init
+        return mysql_init.init_tenant_db(tenant_id, blank=blank, company=company,
+                                         seed_profile=seed_profile, seed_products=seed_products)
     os.makedirs(TENANTS_DIR, exist_ok=True)
     conn = _sqlite(tenant_db_path(tenant_id))
     conn.executescript(TENANT_SCHEMA)
     # 默认邮箱搜索来源：系统数据获取方式（官网抓取 + 内置买家池 + 人工录入）始终可用，
     # Apollo / Hunter 由企业自行填 Key 接入；已有配置不覆盖。
-    for _src in ("website", "manual", "apollo", "hunter"):
+    for _src in ("website", "manual", "apollo", "hunter", "snov", "zerobounce"):
         conn.execute("INSERT OR IGNORE INTO email_source_config(source,api_key,enabled,updated_at) VALUES(?,?,1,?)",
                      (_src, "", now()))
     # 兼容旧库缺列
@@ -763,7 +825,7 @@ def init_tenant_db(tenant_id, blank=False, company="", seed_profile=None, seed_p
         backfill_lead_links(conn)
         # 客户自动浮现：已有回复/订单/实质阶段的线索进客户池（幂等）
         backfill_customers(conn)
-    except sqlite3.Error:
+    except DBError:
         pass
     if conn.execute("SELECT COUNT(*) c FROM profile").fetchone()["c"] == 0:
         data = blank_profile(company) if blank else (seed_profile or blank_profile(company))
@@ -783,6 +845,16 @@ def _table_names(conn):
 
 
 def _master_ready():
+    if IS_MYSQL:
+        try:
+            c = master_connect()
+            names = _table_names(c)
+            ok = {"tenants", "users", "sessions"} <= names
+            n = c.execute("SELECT COUNT(*) FROM tenants").fetchone()[0] if ok else 0
+            c.close()
+            return ok and n > 0
+        except DBError:
+            return False
     if not os.path.exists(MASTER_DB_PATH):
         return False
     try:
@@ -793,12 +865,12 @@ def _master_ready():
             n = c.execute("SELECT COUNT(*) FROM tenants").fetchone()[0]
         c.close()
         return ok and n > 0
-    except sqlite3.Error:
+    except DBError:
         return False
 
 
 def _is_legacy_single_db(path):
-    if not os.path.exists(path) or os.path.abspath(path) == os.path.abspath(MASTER_DB_PATH):
+    if IS_MYSQL or not os.path.exists(path) or os.path.abspath(path) == os.path.abspath(MASTER_DB_PATH):
         return False
     try:
         c = _sqlite(path)
@@ -809,7 +881,7 @@ def _is_legacy_single_db(path):
         cols = [r[1] for r in c.execute("PRAGMA table_info(users)").fetchall()]
         c.close()
         return "tenant_id" not in cols
-    except sqlite3.Error:
+    except DBError:
         return False
 
 
@@ -850,7 +922,7 @@ def _migrate_legacy(legacy_path):
         except Exception:
             pass
     company = (profile.get("company") or "").strip() or "默认企业"
-    # 迁移时按公司名生成企业代码（如 Acme -> acme）；占位符可在此扩展。
+    # 迁移时按公司名生成企业代码（如 DemoFire -> demofire）；占位符可在此扩展。
     code = _slugify(company, "default")
     # 若 code 已被占用则加后缀
     if m.execute("SELECT 1 FROM tenants WHERE code=?", (code,)).fetchone():
@@ -887,7 +959,7 @@ def _migrate_legacy(legacy_path):
                       "VALUES(1,?,?,?, '', ?,?,?,?)",
                       (u["username"], u["password_hash"], role, int(u.get("must_change_pw") or 0),
                        u.get("created_at") or ts, u.get("updated_at") or ts, u.get("last_login")))
-        except sqlite3.IntegrityError:
+        except IntegrityError:
             pass
     m.commit()
     m.close()
@@ -973,18 +1045,18 @@ def _ensure_master_columns():
         # 邮箱全局唯一（不区分大小写；空邮箱不参与唯一约束）
         try:
             m.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_uniq ON users(lower(email)) WHERE email <> ''")
-        except sqlite3.Error:
+        except DBError:
             pass
         # 历史企业来源回填：仅在首次新增 source 列时执行一次，避免后续编辑备注改变来源
         if source_added:
             try:
                 m.execute("UPDATE tenants SET source='self' WHERE notes LIKE '%自助注册%'")
-            except sqlite3.Error:
+            except DBError:
                 pass
         # 历史企业：把企业联系邮箱绑定到尚未绑定邮箱的管理员账号，便于后台「发送改密链接」与自助找回密码
         try:
             _bind_legacy_admin_emails(m)
-        except sqlite3.Error:
+        except DBError:
             pass
         m.commit()
     finally:
@@ -1013,6 +1085,9 @@ def _bind_legacy_admin_emails(m):
 
 
 def init_db():
+    if IS_MYSQL:
+        from . import mysql_init
+        return mysql_init.init_mysql()
     os.makedirs(DATA_DIR, exist_ok=True)
     os.makedirs(TENANTS_DIR, exist_ok=True)
     ready = _master_ready()

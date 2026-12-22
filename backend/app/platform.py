@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from typing import Optional
 
-from . import ai_quota, auth, db, license, mailer, platform_llm, platform_settings, security, services
+from . import ai_quota, auth, db, license, mailer, mysql_adapter, platform_llm, platform_settings, security, services
 
 router = APIRouter()
 
@@ -38,15 +38,25 @@ def _require_owner(request: Request, action: str = "此操作") -> dict:
     return u
 
 
+def _tenant_db_bytes(tid: int, conn) -> int:
+    if db.IS_MYSQL:
+        try:
+            r = conn.execute("SELECT COALESCE(SUM(DATA_LENGTH+INDEX_LENGTH),0) b "
+                             "FROM information_schema.TABLES WHERE TABLE_SCHEMA=%s",
+                             (mysql_adapter.tenant_database(tid),)).fetchone()
+            return int(r["b"] or 0)
+        except Exception:
+            return 0
+    return os.path.getsize(db.tenant_db_path(tid))
+
+
 def _tenant_stats(tid: int) -> dict:
-    path = db.tenant_db_path(tid)
-    if not os.path.exists(path):
+    if not db.tenant_db_exists(tid):
         return {"leads": 0, "emails": 0, "sent": 0, "replies": 0, "orders": 0, "products": 0,
                 "db_bytes": 0, "last_activity": ""}
     try:
-        conn = sqlite3.connect(path)
-        conn.row_factory = sqlite3.Row
-        out = {"db_bytes": os.path.getsize(path)}
+        conn = db.tenant_connect(tid)
+        out = {"db_bytes": _tenant_db_bytes(tid, conn)}
         for key, sql in (("leads", "SELECT COUNT(*) c FROM leads"),
                          ("emails", "SELECT COUNT(*) c FROM emails"),
                          ("sent", "SELECT COUNT(*) c FROM sent_emails"),
@@ -82,12 +92,10 @@ def _usage_counts(tid: int) -> dict:
            "ai_calls_today": 0, "ai_calls_30d": 0,
            "searches_today": 0, "searches_30d": 0,
            "email_sources": {}, "last_activity": ""}
-    path = db.tenant_db_path(tid)
-    if not os.path.exists(path):
+    if not db.tenant_db_exists(tid):
         return out
     try:
-        conn = sqlite3.connect(path)
-        conn.row_factory = sqlite3.Row
+        conn = db.tenant_connect(tid)
         def count(sql, params=()):
             try:
                 return int(conn.execute(sql, params).fetchone()[0] or 0)
@@ -350,11 +358,10 @@ def platform_health_probe(request: Request):
         m.close()
         bad, okcnt = [], 0
         for r in rows:
-            path = db.tenant_db_path(r["id"])
-            if not os.path.exists(path):
+            if not db.tenant_db_exists(r["id"]):
                 bad.append(f"{r['code']}(缺库文件)"); continue
             try:
-                c = sqlite3.connect(path)
+                c = db.tenant_connect(r["id"])
                 c.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
                 c.close()
                 okcnt += 1
@@ -607,7 +614,7 @@ def create_tenant(payload: TenantCreateIn, request: Request):
             (tid, admin_username, auth.hash_password(auth.DEFAULT_PASSWORD), "企业管理员",
              admin_email, 1 if admin_email else 0, ts, ts))
         m.commit()
-    except sqlite3.IntegrityError:
+    except db.IntegrityError:
         m.rollback()
         m.close()
         raise HTTPException(409, "企业代码或管理员账号冲突，请检查后重试")

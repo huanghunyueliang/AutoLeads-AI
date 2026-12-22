@@ -28,6 +28,9 @@ from . import platform_llm
 from . import license
 from . import security
 from . import hunter
+from . import snov
+from . import email_verify
+from . import prospect_intel
 from . import localization
 from . import quality
 from . import manual_outreach
@@ -61,6 +64,8 @@ _ADMIN_ONLY = {
     ("PUT", "/api/email-sources"),
     ("POST", "/api/email-sources/test"),
     ("POST", "/api/leads/hunter-search"),
+    ("POST", "/api/leads/snov-search"),
+    ("POST", "/api/leads/snov-run"),
     ("PUT", "/api/oauth/outlook/config"),
     ("POST", "/api/oauth/outlook/device-code"),
     ("POST", "/api/oauth/outlook/poll"),
@@ -328,6 +333,38 @@ class GenerateEmailIn(BaseModel):
 
 class AIChatIn(BaseModel):
     prompt: str
+
+
+class SnovSearchIn(BaseModel):
+    domain: str
+    limit: int = 5
+
+
+class SnovRunIn(BaseModel):
+    domains: List[str]
+    limit: int = 5
+
+
+class VerifyEmailIn(BaseModel):
+    email: str = ""
+
+
+class AIProspectSearchIn(BaseModel):
+    industry: str = ""
+    region: str = ""
+    country: str = ""
+    buyer_type: str = ""
+    keywords: str = ""
+    limit: int = 10
+    use_profile: bool = True
+
+
+class AIProspectImportIn(BaseModel):
+    items: List[dict] = []
+
+
+class AIAnalyzeBatchIn(BaseModel):
+    lead_ids: List[int] = []
     system: str = ""
     feature: str = ""     # 调用的 AI 功能标识（用于体验额度按功能保留次数）
 
@@ -363,6 +400,8 @@ class PipelineConfigIn(BaseModel):
     max_words: Optional[int] = None         # 开发信词数上限
     discovery_sources: Optional[List[str]] = None  # apollo | ai，可同时启用
     hunter_enrich: Optional[bool] = None    # 搜索后用 Hunter 补充并永久保存联系人邮箱
+    snov_enrich: Optional[bool] = None      # Hunter 无结果时用 Snov.io 补充带来源页的联系人邮箱
+    ai_verify_site: Optional[bool] = None   # AI 发现后对候选官网做公开页面证据核验
     outreach_language: Optional[str] = None # auto=按目标市场首选商务语言；english=统一英文
 
 
@@ -438,24 +477,136 @@ def put_profile(payload: ProfileIn):
     return {"ok": True, "data": payload.data}
 
 
-def _fetch_site_text(website: str, max_chars: int = 12000) -> str:
-    """读取企业独立站公开页面的纯文本，作为基础信息生成的素材。"""
-    import httpx
+_SITE_PAGE_HINTS = (
+    ("about", 10), ("company", 8), ("profile", 5), ("who-we-are", 9), ("our-story", 5),
+    ("product", 9), ("catalog", 7), ("collection", 5),
+    ("factory", 8), ("manufactur", 6), ("workshop", 5), ("quality", 6), ("certif", 7),
+    ("contact", 8), ("oem", 6), ("odm", 6), ("service", 4),
+)
+_SITE_SKIP_EXT = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".ico", ".pdf", ".zip", ".rar",
+                  ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".mp4", ".mp3", ".css", ".js")
+
+
+def _html_to_text(html: str) -> str:
     from html import unescape
+    html = re.sub(r"(?is)<(script|style|noscript|template)[^>]*>.*?</\1>", " ", html or "")
+    html = re.sub(r"(?s)<[^>]+>", " ", html)
+    return re.sub(r"\s+", " ", unescape(html)).strip()
+
+
+def _fetch_site_pages(website: str, max_pages: int = 5, max_chars: int = 20000):
+    """读取企业独立站公开页面纯文本（首页 + 简介/产品/工厂/认证/联系等内页），作为基础信息生成素材。
+
+    出站前逐页校验目标地址（防 SSRF，重定向走 safe_http_get）；只抓同域名下的公开 HTML 页面。
+    """
+    import httpx
+    from urllib.parse import urljoin, urlparse
     base = services._site_base(website or "")
     if not base:
-        return ""
+        return "", []
     try:
-        r = httpx.get(base, follow_redirects=True, timeout=httpx.Timeout(10, connect=5),
-                      headers={"User-Agent": "Mozilla/5.0 (AutoLeads AI profile reader)"})
-        if r.status_code >= 400:
-            return ""
-        html = r.text[:600000]
-        html = re.sub(r"(?is)<(script|style|noscript)[^>]*>.*?</\1>", " ", html)
-        html = re.sub(r"(?s)<[^>]+>", " ", html)
-        return re.sub(r"\s+", " ", unescape(html)).strip()[:max_chars]
+        host = (urlparse(base).hostname or "").lower()
     except Exception:
-        return ""
+        return "", []
+    if not host:
+        return "", []
+    headers = {"User-Agent": "Mozilla/5.0 (AutoLeads AI profile reader)"}
+
+    def _fetch(url):
+        try:
+            with httpx.Client(follow_redirects=False, timeout=httpx.Timeout(8, connect=4), headers=headers) as client:
+                r = services.safe_http_get(client, url)
+            if r is None or r.status_code >= 400:
+                return None
+            ctype = str(r.headers.get("content-type") or "").lower()
+            if ctype and "html" not in ctype and "text/plain" not in ctype:
+                return None
+            return r
+        except Exception:
+            return None
+
+    first = _fetch(base)
+    if first is None and base.lower().startswith("https://"):
+        alt = "http://" + base.split("://", 1)[1]
+        first = _fetch(alt)
+    if first is None:
+        return "", []
+    home_url = str(first.url)
+    pages = [(home_url, first.text)]
+
+    # 从首页挑同站点的内页（关于/产品/工厂/认证/联系），按相关度排序最多再取 max_pages-1 页
+    links, seen = [], {home_url}
+    for m in re.finditer(r"(?is)href=[\"']([^\"'#]+)[\"']", first.text or ""):
+        raw = m.group(1).strip()
+        if not raw or raw.lower().startswith(("mailto:", "tel:", "javascript:", "data:")):
+            continue
+        url = urljoin(home_url, raw).split("#")[0]
+        try:
+            p = urlparse(url)
+        except Exception:
+            continue
+        if p.scheme not in ("http", "https") or (p.hostname or "").lower() != host:
+            continue
+        path = (p.path or "").lower().rstrip("/")
+        if not path or path.endswith(_SITE_SKIP_EXT) or url in seen:
+            continue
+        score = sum(w for k, w in _SITE_PAGE_HINTS if k in path)
+        if score:
+            links.append((score, url))
+    picked = []
+    for score, url in sorted(links, key=lambda x: -x[0]):
+        if url in seen:
+            continue
+        seen.add(url)
+        picked.append(url)
+        if len(picked) >= max_pages - 1:
+            break
+    if picked:
+        # 并发抓取内页，避免单个慢站把整个生成拖到几十秒；结果按挑选顺序合并
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(4, len(picked))) as pool:
+            for r in pool.map(_fetch, picked):
+                if r is not None:
+                    pages.append((str(r.url), r.text))
+    chunks, used = [], []
+    for url, html in pages:
+        body = _html_to_text(html)
+        if not body:
+            continue
+        used.append(url)
+        chunks.append(body)
+        if sum(len(x) for x in chunks) >= max_chars:
+            break
+    return "\n".join(chunks)[:max_chars], used
+
+
+def _fetch_site_text(website: str, max_chars: int = 12000) -> str:
+    """兼容入口：只返回独立站公开页面纯文本。"""
+    text, _pages = _fetch_site_pages(website, max_chars=max_chars)
+    return text
+
+
+def _profile_signature(data: dict) -> str:
+    """按已确定字段拼装纯文本邮件签名（格式固定，避免大模型自由发挥写成口号）。"""
+    name = str(data.get("contact_name") or "").strip()
+    role = str(data.get("contact_role") or "").strip()
+    company = str(data.get("company") or "").strip()
+    if company.lower() in ("我的企业", "默认企业"):
+        company = ""
+    who = " | ".join(x for x in (name, role) if x)
+    if who and company:
+        who = who + ", " + company
+    elif not who:
+        who = company
+    domain = re.sub(r"^https?://", "", str(data.get("website") or "").strip(), flags=re.I)
+    domain = domain.split("/")[0]
+    domain = re.sub(r"^www\.", "", domain, flags=re.I)
+    lines = ["Best regards,"]
+    if who:
+        lines.append(who)
+    if domain:
+        lines.append(domain)
+    return "\n".join(lines) if len(lines) > 1 else ""
 
 
 @app.post("/api/profile/ai-generate")
@@ -466,21 +617,31 @@ def ai_generate_profile(payload: ProfileGenerateIn):
         raise HTTPException(400, "当前没有可用的 AI 通道：请先在「AI 设置」切换云服务或填写自己的 API Key；也可以直接手动填写基础信息。")
     website = (payload.website or "").strip()
     text = (payload.text or "").strip()
-    site_text = _fetch_site_text(website) if website else ""
-    source = "\n".join(x for x in (text, site_text) if x).strip()[:20000]
+    site_text, site_pages = _fetch_site_pages(website) if website else ("", [])
+    source = "\n".join(x for x in (text, site_text) if x).strip()[:24000]
     if not source:
         raise HTTPException(400, "请填写独立站地址或粘贴一段企业介绍/产品资料，AI 才能据此生成基础信息；也可以直接手动填写基础信息。")
     ok_ai, ai_reason = ai_quota.check("profile")
     if not ok_ai:
         raise HTTPException(429, ai_reason)
-    keys = ("company", "website", "intro", "market", "business_model", "certifications", "factory",
-            "contact_name", "contact_role", "email", "whatsapp", "signature")
+    keys = ("company", "website", "industry", "intro", "market", "business_model", "certifications", "factory",
+            "contact_name", "contact_role", "email", "whatsapp")
     prompt = (
-        "你是企业资料整理助手。只使用下面提供的资料，不要编造任何事实、资质、数字或联系方式。"
-        "把资料整理成严格 JSON（不要 markdown、不要解释），键固定为这些："
-        + ", ".join(keys) +
-        "。website 只在资料里出现明确的官方网址时才填写完整 https:// 地址，没出现就留空；"
-        "无法确定或资料里没有的键填空字符串。简介用英文，其它字段保持资料原语言即可。\n\n资料：\n" + source
+        "你是企业资料整理助手。只使用下面提供的资料（可能包含官网多个公开页面），不要编造任何事实、资质、数字或联系方式；"
+        "资料里没有写的字段一律填空字符串，宁缺毋滥。把资料整理成严格 JSON（不要 markdown、不要解释），字段固定为："
+        + ", ".join(keys) + ", products。\n"
+        "字段要求：\n"
+        "- company：公司/品牌名，用资料原文；\n"
+        "- website：只在资料里出现明确的官方网址时填写完整 https:// 地址，没出现就留空；\n"
+        "- industry：我方所属行业/品类（英文 2-6 个词，用作 B2B 客户搜索关键词，如 \"fire starters manufacturer\"），资料不足以判断时留空；\n"
+        "- intro：英文公司简介（80-150 词），写清是谁、主营什么、优势与服务的客户类型，只用资料事实；\n"
+        "- market：目标市场，用简短英文（如 \"Europe & North America B2B\"），依据资料里明确写出的出口地区/认证/语言等线索，没有任何线索就留空；\n"
+        "- business_model：商业模式（如 OEM/ODM、Private label、Wholesale、Manufacturer），资料明确体现时才填；\n"
+        "- certifications：资料中明确出现的认证/检测标准，按原文列出、用 \" · \" 分隔，未提及留空；\n"
+        "- factory：工厂位置 / 产能 / 年限 / 供应能力等资料明确写出的数据，未提及留空；\n"
+        "- contact_name / contact_role / email / whatsapp：只填资料中明确出现的联系人信息，未出现就留空，禁止猜测或拼凑邮箱；\n"
+        "- products：从资料中整理的主营产品数组（最多 8 个，不要编造），每项为 {\"name\": 英文产品名(≤60字符), "
+        "\"description\": 一句话卖点(英文，只用资料事实，≤200字符), \"category\": 英文品类(≤40字符)}；资料没有明确产品时填 []。\n\n资料：\n" + source
     )
     try:
         llm = services.get_llm()
@@ -526,6 +687,8 @@ def ai_generate_profile(payload: ProfileGenerateIn):
         if k == "website":
             # 用户自己填的官网优先；表单里删掉了官网时，才用 AI 从粘贴资料里识别出的网址
             v = _clean_url(website) or _clean_url(v)
+        if k == "industry":
+            v = re.sub(r"\s+", " ", v).strip()[:120]
         if not v:
             continue
         existing = _existing(k)
@@ -534,7 +697,32 @@ def ai_generate_profile(payload: ProfileGenerateIn):
         if payload.overwrite or not existing:
             data[k] = v[:2000]
             filled.append(k)
-    return {"ok": True, "data": data, "filled": filled, "from_site": bool(site_text)}
+    # 邮件签名不再交给大模型自由发挥：按已确定的联系人/公司/官网拼装固定格式的纯文本签名
+    sig = _profile_signature(data)
+    if sig and (payload.overwrite or not _existing("signature")):
+        if str(data.get("signature") or "").strip() != sig:
+            data["signature"] = sig
+            if "signature" not in filled:
+                filled.append("signature")
+    # 产品草稿：只作为表单草稿返回，不直接写库；前端在用户点「保存基础信息」时再写入产品库
+    products_out = []
+    raw_products = generated.get("products")
+    if isinstance(raw_products, list):
+        for item in raw_products[:8]:
+            if isinstance(item, str):
+                item = {"name": item}
+            if not isinstance(item, dict):
+                continue
+            name = re.sub(r"\s+", " ", str(item.get("name") or "")).strip()[:80]
+            if not name or any(p["name"].lower() == name.lower() for p in products_out):
+                continue
+            products_out.append({
+                "name": name,
+                "description": re.sub(r"\s+", " ", str(item.get("description") or "")).strip()[:300],
+                "category": re.sub(r"\s+", " ", str(item.get("category") or "")).strip()[:80] or name,
+            })
+    return {"ok": True, "data": data, "filled": filled, "from_site": bool(site_text),
+            "site_pages": site_pages, "products": products_out}
 
 
 @app.get("/api/profile/completeness")
@@ -645,7 +833,7 @@ def _new_campaign(name):
     try:
         conn.execute("BEGIN IMMEDIATE")
         conn.execute("UPDATE campaigns SET status='failed',error='上次任务异常中断，请重新运行',finished_at=? "
-                     "WHERE status='running' AND julianday('now')-julianday(created_at)>2", (db.now(),))
+                     "WHERE status='running' AND " + db.days_since_sql("created_at") + ">2", (db.now(),))
         active = conn.execute("SELECT id FROM campaigns WHERE status='running' ORDER BY id DESC LIMIT 1").fetchone()
         if active:
             conn.rollback()
@@ -688,6 +876,8 @@ DEFAULT_PIPELINE_CONFIG = {
     "max_words": 160,                               # 开发信词数上限
     "discovery_sources": ["apollo", "ai"],         # 自动获客来源：Apollo + 大模型 AI 搜索
     "hunter_enrich": True,                          # Hunter 补充联系人、邮箱并永久保存
+    "snov_enrich": True,                            # Hunter 无结果时用 Snov.io 补充带来源页的联系人邮箱
+    "ai_verify_site": True,                         # AI 发现后对候选官网做公开页面证据核验
     "outreach_language": "auto",                    # 开发信语言：auto=按目标市场首选商务语言；english=统一英文
 }
 
@@ -760,6 +950,10 @@ def _normalize_pipe_cfg(raw: dict, base: dict) -> dict:
         cfg["discovery_sources"] = sources
     if raw.get("hunter_enrich") is not None:
         cfg["hunter_enrich"] = bool(raw["hunter_enrich"])
+    if raw.get("snov_enrich") is not None:
+        cfg["snov_enrich"] = bool(raw["snov_enrich"])
+    if raw.get("ai_verify_site") is not None:
+        cfg["ai_verify_site"] = bool(raw["ai_verify_site"])
     if raw.get("outreach_language") is not None:
         val = str(raw["outreach_language"]).strip().lower()
         if val in ("cn", "chinese", "zh", "中文"):
@@ -808,7 +1002,11 @@ def _pipe_cfg_payload(cfg: dict) -> dict:
             "sources": {"apollo": services.apollo_access_status(),
                         "ai": (lambda ok: {"configured": ok,
                                            "reason": "" if ok else "未配置可用的大模型通道，或平台 / 企业 Key 当前不可用"})(not isinstance(services.get_llm(), services.MockLLM)),
-                        "hunter": hunter.access_status()}}
+                        "hunter": hunter.access_status(),
+                        "snov": (lambda c: {"configured": bool(c.get("api_key")), "enabled": bool(c.get("enabled")),
+                                            "reason": "" if c.get("api_key") else "未配置 Snov.io 企业凭据（API User ID:API Secret）"})(services.email_source_config("snov")),
+                        "zerobounce": (lambda c: {"configured": bool(c.get("api_key")), "enabled": bool(c.get("enabled")),
+                                                  "reason": "" if c.get("api_key") else "未配置 ZeroBounce API Key"})(services.email_source_config("zerobounce"))}}
 
 
 @app.get("/api/pipeline/config")
@@ -966,9 +1164,23 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
     _set_campaign_step(cid, 0, 1)
     seeds = profile.get("seed_customers", [])
     market = (pcfg.get("market") or "").strip() or profile.get("market")
-    prompt = (f"我方企业：{_brand}。公司简介：{profile.get('intro') or '未填写'}。"
+    product_lines = []
+    for _p in products[:12]:
+        _nm = str(_p.get("name") or "").strip()
+        if not _nm:
+            continue
+        _ds = str(_p.get("description") or "").strip()
+        product_lines.append(_nm + ("（" + _ds[:60] + "）" if _ds else ""))
+    _icp_system = ("你是 B2B 获客专家，输出简洁的 ICP 画像，只基于给定资料。"
+                   "画像包含：目标买家类型（进口商 / 分销商 / 品牌商 / 零售商等）、典型采购场景与用途、"
+                   "英文搜索关键词 4-6 个、应排除的客户类型。")
+    prompt = (f"我方企业：{_brand}。行业/品类：{(profile.get('industry') or '').strip() or '未填写'}。"
+              f"公司简介：{profile.get('intro') or '未填写'}。"
               f"种子客户：{seeds or '未设置'}。目标市场：{market or '未设置'}。"
-              f"商业模式：{profile.get('business_model') or '未填写'}。产品：{[p['name'] for p in products] or '未填写'}。拆解 ICP。")
+              f"商业模式：{profile.get('business_model') or '未填写'}。"
+              f"资质认证：{profile.get('certifications') or '未填写'}。"
+              f"工厂/供应能力：{profile.get('factory') or '未填写'}。"
+              f"产品：{'；'.join(product_lines) or '未填写'}。拆解 ICP。")
     icp_fp = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:32]
     icp_cached, icp_text = False, ""
     try:
@@ -987,7 +1199,7 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
             if isinstance(llm, services.MockLLM) or not ai_quota.check("icp")[0]:
                 icp_text = services.MockLLM().generate(prompt, system="你是 B2B 获客专家，输出简洁的 ICP 画像。")
             else:
-                icp_text = llm.generate(prompt, system="你是 B2B 获客专家，输出简洁的 ICP 画像，只基于给定资料。")
+                icp_text = llm.generate(prompt, system=_icp_system)
                 ai_quota.record("icp")
         except Exception as e:
             log.warning(f"LLM 调用失败，画像回退本地模板: {e}")
@@ -1118,13 +1330,15 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
             source_results.append({"source": "AI 搜索", "ok": False, "count": 0, "message": "AI 体验额度不足（AI 自动搜索发现客户为独立计次项）"})
         else:
             try:
-                found = services.discover_with_llm(discovery_icp, limit=pcfg["limit"], llm=llm) or []
+                found = prospect_intel.discover_with_ai(discovery_icp, limit=pcfg["limit"], llm=llm,
+                                                        verify_site=bool(pcfg.get("ai_verify_site", True))) or []
                 companies.extend(found)
                 # 只有真正返回新候选才扣减 AI 搜索次数；没有新候选（已排除/模型没给出）不扣次数
                 if found:
                     ai_quota.record("discovery")
+                verified_n = sum(1 for x in found if x.get("site_verified"))
                 source_results.append({"source": "AI 搜索", "ok": True, "count": len(found),
-                                       "message": "大模型发现完成，候选官网仅用于公开页面邮箱核验" if found
+                                       "message": ("大模型多角度发现完成；已对 %d/%d 家候选官网做公开页面可达与标题/正文证据核验（不等于语义采购确认），邮箱仍只来自 Hunter / Snov / 官网公开页面" % (verified_n, len(found))) if found
                                        else "大模型未返回新的候选企业（线索库与已尝试域名均已排除，本次未扣减 AI 次数）"})
             except Exception as e:
                 source_results.append({"source": "AI 搜索", "ok": False, "count": 0, "message": "AI 搜索失败：" + services.llm_error_hint(e)})
@@ -1140,6 +1354,17 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
             continue
         seen.add(web)
         c["website"] = web
+        c.setdefault("company", web)
+        c.setdefault("country", "")
+        c.setdefault("industry", "")
+        c.setdefault("match_products", "")
+        c.setdefault("flag", "🌐")
+        c.setdefault("source", "manual")
+        c.setdefault("status", "raw")
+        try:
+            c["score"] = max(0, min(100, int(c.get("score") or 0)))
+        except (TypeError, ValueError):
+            c["score"] = 0
         unique.append(c)
 
     # 近 30 天已确认「无邮箱 / 被规则排除 / 邮箱重复」且不在线索库的域名：直接跳过，不再重复抓官网或调 Hunter
@@ -1158,6 +1383,11 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
     hunter_saved = 0
     hunter_errors = 0
     hunter_reused = 0
+    snov_cfg = services.email_source_config("snov")
+    snov_saved = 0
+    snov_errors = 0
+    snov_skipped = 0
+    snov_messages = []
     converted_skipped = 0
     hunter_recent_skipped = 0
     hunter_messages = []
@@ -1249,7 +1479,41 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
                 hunter_errors += 1
             hunter_st = hunter.access_status()
 
-    # 邮件开发准入：Hunter / Apollo 真实来源，或官网公开页面实际抓取；绝不猜测邮箱。
+    # Snov.io 瀑布补全：只处理 Hunter 后仍无真实邮箱的候选，每轮最多 10 家，避免同步任务耗时过长。
+    # Snov 适配器只接受带可核验 source_page 的邮箱；无来源页的响应不会进入线索库。
+    need_lookup = [c for c in unique if not (str(c.get("email") or "").strip()
+                   and services.valid_email(str(c.get("email") or "").strip())
+                   and not services.is_predicted_email_source(c.get("email_source")))]
+    if pcfg.get("snov_enrich", True) and need_lookup:
+        if not snov_cfg.get("enabled") or not snov_cfg.get("api_key"):
+            snov_messages.append("未配置 Snov.io 企业凭据，已跳过")
+        else:
+            for c in need_lookup[:10]:
+                try:
+                    result = snov.run_search(c["website"], limit=3)
+                    snov_saved += int(result.get("contacts_saved") or 0)
+                    lid = result.get("lead_id")
+                    if lid:
+                        sc = db.connect()
+                        lead = sc.execute("SELECT email,email_source,email_source_url FROM leads WHERE id=?", (lid,)).fetchone()
+                        sc.close()
+                        if lead and lead["email"] and services.valid_email(lead["email"]):
+                            c["email"] = lead["email"]
+                            c["email_source"] = lead["email_source"] or "Snov.io API"
+                            c["email_source_url"] = lead["email_source_url"] or ""
+                        else:
+                            snov_skipped += 1
+                    else:
+                        snov_skipped += 1
+                except snov.SnovError as e:
+                    snov_errors += 1
+                    if len(snov_messages) < 3:
+                        snov_messages.append(str(e))
+                except Exception as e:
+                    snov_errors += 1
+                    log.warning("Snov.io 补全失败 domain=%s: %s", c.get("website"), str(e)[:200])
+
+    # 邮件开发准入：Hunter / Snov / Apollo 真实来源，或官网公开页面实际抓取；绝不猜测邮箱。
     no_email = 0
     eligible, need_lookup = [], []
     for c in unique:
@@ -1335,6 +1599,16 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
         hunter_text += f"；{hunter_reused} 家线索库已有真实邮箱，直接复用未重复调用 Hunter"
     if not pcfg["hunter_enrich"]:
         hunter_text = "Hunter 补充已关闭" + (f"；{hunter_reused} 家线索库已有真实邮箱直接复用" if hunter_reused else "")
+    if pcfg.get("snov_enrich", True):
+        snov_text = (f"Snov.io 已补充并永久保存 {snov_saved} 个带来源页的邮箱" if snov_saved
+                     else "Snov.io 未新增带来源页的邮箱")
+        if snov_errors:
+            snov_text += f"，{snov_errors} 个域名查询失败"
+        if snov_skipped:
+            snov_text += f"，{snov_skipped} 家未找到合格邮箱"
+        if snov_messages:
+            snov_text += "（" + "；".join(str(m)[:100] for m in snov_messages[:2]) + "）"
+        hunter_text += "；" + snov_text
     if converted_skipped:
         hunter_text += f"；{converted_skipped} 家已是正式客户，跳过冷开发"
     if hunter_recent_skipped:
@@ -1347,6 +1621,7 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
                                 + (f"另有 {contact_only} 家没有公开邮箱，但有官网公开电话 / WhatsApp / LinkedIn / 联系表单，已作为「非邮箱线索」入库（仅人工触达，不自动发信）。" if contact_only else "")
                                 + (f"{no_email} 家没有任何可核验联系方式，按不预测邮箱规则跳过。" if no_email else "只认数据源提供或官网公开页面抓取的真实邮箱与公开联系方式。"),
                       "chips": [x["source"] + " " + str(x["count"]) for x in source_results] + [f"Hunter +{hunter_saved}"] +
+                               ([f"Snov.io +{snov_saved}"] if pcfg.get("snov_enrich", True) else []) +
                                ([f"复用 {hunter_reused}"] if hunter_reused else []) +
                                ([f"已是客户跳过 {converted_skipped}"] if converted_skipped else []) +
                                ([f"已查跳过 {hunter_recent_skipped}"] if hunter_recent_skipped else []) +
@@ -1354,6 +1629,7 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
                                ([f"同邮箱去重 {email_dups}"] if email_dups else []) +
                                ([f"非邮箱线索 +{contact_only}"] if contact_only else []),
                       "source_results": source_results, "hunter_saved": hunter_saved, "hunter_errors": hunter_errors,
+                      "snov_saved": snov_saved, "snov_errors": snov_errors, "snov_skipped": snov_skipped,
                       "contact_only": contact_only,
                       "hunter_reused": hunter_reused, "hunter_messages": hunter_messages,
                       "converted_skipped": converted_skipped, "hunter_recent_skipped": hunter_recent_skipped,
@@ -1424,9 +1700,9 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
         evidence_url = (c.get("discovery_evidence_url") or "").strip()
         conn.execute(
             "INSERT OR IGNORE INTO leads(company,website,flag,country,industry,match_products,score,status,source,created_at,updated_at,email,email_source,email_source_url,source_detail,source_url,phone,whatsapp,linkedin,contact_form,channel_source_url) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (c["company"], web, c["flag"], c["country"], c["industry"],
-             c["match_products"], c["score"], st, c["source"], ts, ts,
-             c["email"], c["email_source"], c.get("email_source_url") or "",
+            (c.get("company") or web, web, c.get("flag") or "🌐", c.get("country") or "", c.get("industry") or "",
+             c.get("match_products") or "", int(c.get("score") or 0), st, c.get("source") or "manual", ts, ts,
+             c.get("email") or "", c.get("email_source") or "", c.get("email_source_url") or "",
              (db.SOURCE_META.get(c["source"]) or db.SOURCE_META["manual"])["detail"], evidence_url,
              c.get("phone") or "", c.get("whatsapp") or "", c.get("linkedin") or "",
              c.get("contact_form") or "", c.get("channel_source_url") or ""))
@@ -1435,7 +1711,7 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
             "UPDATE leads SET status=?, source=?, source_detail=?, updated_at=?, "
             "source_url=CASE WHEN ?<>'' AND (COALESCE(source_url,'')='' OR source_url LIKE 'https://hunter.io/%') THEN ? ELSE source_url END "
             "WHERE website=? AND COALESCE(converted,0)=0",
-            (st, c["source"], (db.SOURCE_META.get(c["source"]) or db.SOURCE_META["manual"])["detail"], ts,
+            (st, c.get("source") or "manual", (db.SOURCE_META.get(c.get("source")) or db.SOURCE_META["manual"])["detail"], ts,
              evidence_url, evidence_url, web))
         if c.get("email"):
             conn.execute("UPDATE leads SET email=?, email_source=?, email_source_url=? WHERE website=? AND COALESCE(converted,0)=0 AND (email IS NULL OR email='')",
@@ -1604,10 +1880,10 @@ def list_leads(status: Optional[str] = None, q: Optional[str] = None,
     if owner and owner != "all":
         sql += " AND owner=?"; args.append(owner)
     if tag and tag != "all":
-        sql += " AND (',' || COALESCE(tags,'') || ',') LIKE ?"; args.append(f"%,{tag},%")
+        sql += " AND (" + db.concat_sql("','", "COALESCE(tags,'')", "','") + ") LIKE ?"; args.append(f"%,{tag},%")
     if stale_days and stale_days > 0:
         # 陈旧线索：超过 N 天没有任何触点活动（全触点口径），排除已成交/已流失
-        sql += f" AND julianday('now') - julianday(({last_touch})) >= ?"
+        sql += " AND " + db.days_since_sql(last_touch) + " >= ?"
         args.append(stale_days)
         sql += " AND stage NOT IN ('won','lost')"
     if q:
@@ -1837,7 +2113,7 @@ def add_lead(l: LeadIn):
                              (l.contact_name or "").strip(), (l.contact_position or "").strip(),
                              make_primary=True, ts=ts)
         conn.commit()
-    except sqlite3.IntegrityError:
+    except db.IntegrityError:
         conn.close()
         raise HTTPException(409, f"官网 {website or '（空）'} 的线索已存在，请勿重复添加")
     lid = cur.lastrowid
@@ -1874,6 +2150,52 @@ def hunter_search(payload: HunterSearchIn):
         return hunter.run_search(payload.domain, payload.limit)
     except hunter.HunterError as e:
         raise HTTPException(e.status, str(e))
+
+
+@app.get("/api/snov/status")
+def snov_status():
+    cfg = services.email_source_config("snov")
+    return {"configured": bool(cfg.get("api_key")), "enabled": bool(cfg.get("enabled")),
+            "key_hint": cfg.get("key_hint") or "",
+            "reason": "" if cfg.get("api_key") else "未配置 Snov.io 企业凭据（API User ID:API Secret）"}
+
+
+@app.post("/api/leads/snov-search")
+def snov_search(payload: SnovSearchIn):
+    """查询 Snov.io 并自动永久保存带来源页的联系人邮箱；不自动发信。"""
+    try:
+        return snov.run_search(payload.domain, max(1, min(10, payload.limit or 5)))
+    except snov.SnovError as e:
+        raise HTTPException(e.status, str(e))
+
+
+@app.post("/api/leads/snov-run")
+def snov_run(payload: SnovRunIn):
+    """批量按官网域名运行 Snov.io 补全；逐个保存结果，单个失败不阻断其它域名。"""
+    domains = []
+    for raw in payload.domains or []:
+        for item in re.split(r"[\s,，;；]+", str(raw or "")):
+            if item.strip() and item.strip().lower() not in domains:
+                domains.append(item.strip().lower())
+    if not domains:
+        raise HTTPException(400, "请至少填写一个客户官网域名")
+    if len(domains) > 10:
+        raise HTTPException(400, "Snov.io 单次批量补全最多 10 个域名，请分批运行")
+    cfg = services.email_source_config("snov")
+    if not cfg.get("enabled") or not cfg.get("api_key"):
+        raise HTTPException(400, "未配置 Snov.io 企业凭据，请先在「邮箱搜索来源」中填写 API User ID:API Secret")
+    results = []
+    for domain in domains:
+        try:
+            r = snov.run_search(domain, max(1, min(10, payload.limit or 5)))
+            results.append({"domain": domain, "ok": True, "lead_id": r.get("lead_id"),
+                            "contacts_saved": r.get("contacts_saved") or 0,
+                            "contacts_skipped": r.get("contacts_skipped") or 0,
+                            "errors": r.get("errors") or []})
+        except Exception as e:
+            results.append({"domain": domain, "ok": False, "contacts_saved": 0, "error": str(e)[:240]})
+    return {"ok": any(x.get("ok") and x.get("contacts_saved") for x in results), "results": results,
+            "saved": sum(int(x.get("contacts_saved") or 0) for x in results)}
 
 
 @app.post("/api/leads/hunter-run")
@@ -2423,7 +2745,11 @@ def generate_email_for_lead(payload: GenerateEmailIn):
         lead = conn.execute("SELECT * FROM leads WHERE id=?", (payload.lead_id,)).fetchone()
     elif payload.company and payload.company.strip():
         kw = payload.company.strip()
-        lead = conn.execute("SELECT * FROM leads WHERE company=? COLLATE NOCASE ORDER BY id LIMIT 1", (kw,)).fetchone()
+        if db.IS_MYSQL:
+            # MySQL 默认排序规则本身不区分大小写，且不支持 SQLite 的 COLLATE NOCASE 语法
+            lead = conn.execute("SELECT * FROM leads WHERE company=? ORDER BY id LIMIT 1", (kw,)).fetchone()
+        else:
+            lead = conn.execute("SELECT * FROM leads WHERE company=? COLLATE NOCASE ORDER BY id LIMIT 1", (kw,)).fetchone()
         if not lead:
             lead = conn.execute("SELECT * FROM leads WHERE company LIKE ? ORDER BY id LIMIT 1", (f"%{kw}%",)).fetchone()
     if not lead:
@@ -2692,8 +3018,10 @@ def put_email_sources(payload: EmailSourcesIn, request: Request):
         is_placeholder = key.startswith("****")  # 页面回显尾号，代表"保持不变"
         if is_placeholder:
             key = services.email_source_config(item.source)["api_key"]
-        # 只对 api_key 类来源做验证；website/manual 是系统默认无 Key
+        # 只对 api_key 类来源做验证；website/manual 是系统默认无 Key，传入的 Key 一律忽略（不保存也不回显）
         mode = services.EMAIL_SOURCE_DEFAULTS.get(item.source, {}).get("mode")
+        if mode != "api_key":
+            key = ""
         new_key = bool(key) and not is_placeholder
         if mode == "api_key" and new_key and item.enabled:
             try:
@@ -2826,6 +3154,137 @@ def test_llm_config():
         failed = [a for a in (r.get("attempts") or []) if not a.get("ok")]
         out["fallback_reason"] = failed[0].get("error") if failed else "主通道不可用"
     return out
+
+
+# ---------------- AI 找客户 / 客户深度分析 / 邮箱验证 ----------------
+@app.post("/api/ai/find-prospects")
+def ai_find_prospects(payload: AIProspectSearchIn):
+    """多角度 AI 发现候选公司，并对官网公开页面做证据核验；结果需人工确认后导入。"""
+    llm = services.get_llm()
+    if isinstance(llm, services.MockLLM):
+        raise HTTPException(400, "当前未启用大模型，请先在「AI 设置」配置 API Key")
+    allowed, reason = ai_quota.check("prospect_research")
+    if not allowed:
+        raise HTTPException(429, reason)
+    conn = db.connect()
+    profile_row = conn.execute("SELECT data FROM profile WHERE id=1").fetchone()
+    products = conn.execute("SELECT name,description,category FROM products LIMIT 30").fetchall()
+    domains = conn.execute("SELECT website FROM leads WHERE website IS NOT NULL AND website<>'' LIMIT 300").fetchall()
+    conn.close()
+    try:
+        profile = json.loads(profile_row["data"] or "{}") if profile_row else {}
+    except Exception:
+        profile = {}
+    product_names = [str(p["name"] or "").strip() for p in products if str(p["name"] or "").strip()]
+    # 行业缺失时退化为产品品类/名称（与流水线口径一致），避免 AI 搜索失去行业锚点
+    industry = (payload.industry or profile.get("industry") or "").strip()
+    if not industry:
+        cats = []
+        for p in products:
+            c = str(p["category"] or p["name"] or "").strip()
+            if c and c not in cats:
+                cats.append(c)
+        industry = " / ".join(cats)[:200]
+    brief = [str(profile.get("intro") or "").strip()]
+    if profile.get("market"):
+        brief.append("目标市场：" + str(profile.get("market")).strip())
+    if profile.get("business_model"):
+        brief.append("商业模式：" + str(profile.get("business_model")).strip())
+    if profile.get("certifications"):
+        brief.append("资质认证：" + str(profile.get("certifications")).strip())
+    if product_names:
+        brief.append("产品：" + ", ".join(product_names))
+    icp = {
+        "industry": industry,
+        "region": (payload.region or payload.country or profile.get("market") or "").strip(),
+        "buyer_type": (payload.buyer_type or "进口商、分销商、品牌商、零售商").strip(),
+        "keywords": (payload.keywords or "").strip(),
+        "text": "。".join(x for x in brief if x)[:1200],
+        "exclude_domains": [r["website"] for r in domains if r["website"]],
+    }
+    limit = max(1, min(30, int(payload.limit or 10)))
+    try:
+        prospects = prospect_intel.find_prospects(icp, limit=limit, llm=llm, verify_site=True)
+    except prospect_intel.ProspectIntelError as e:
+        raise HTTPException(e.status, str(e))
+    except Exception as e:
+        log.warning("AI 找客户失败：%s", str(e)[:300])
+        raise HTTPException(502, "AI 找客户失败：" + services.llm_error_hint(e))
+    if prospects:
+        ai_quota.record("prospect_research")
+    return {"ok": True, "count": len(prospects), "prospects": prospects,
+            "verified_count": sum(1 for x in prospects if x.get("site_verified")),
+            "quota": ai_quota.status()}
+
+
+@app.post("/api/ai/find-prospects/import")
+def ai_import_prospects(payload: AIProspectImportIn):
+    """导入人工确认的 AI 候选；邮箱由后端重新抓取，绝不采信前端提交的邮箱。"""
+    try:
+        return prospect_intel.import_prospects(payload.items)
+    except prospect_intel.ProspectIntelError as e:
+        raise HTTPException(e.status, str(e))
+
+
+@app.post("/api/leads/{lid}/ai-analyze")
+def ai_analyze_lead(lid: int):
+    """对单条客户做 AI 深度分析，保存历史并记录活动。"""
+    allowed, reason = ai_quota.check("lead_analysis")
+    if not allowed:
+        raise HTTPException(429, reason)
+    try:
+        result = prospect_intel.analyze_lead(lid)
+    except prospect_intel.ProspectIntelError as e:
+        raise HTTPException(e.status, str(e))
+    except Exception as e:
+        log.warning("AI 客户分析失败 lead_id=%s：%s", lid, str(e)[:300])
+        raise HTTPException(502, "AI 客户分析失败，请稍后重试")
+    ai_quota.record("lead_analysis")
+    return {"ok": True, "analysis": result, "quota": ai_quota.status()}
+
+
+@app.get("/api/leads/{lid}/ai-analysis")
+def ai_latest_analysis(lid: int):
+    analysis = prospect_intel.latest_analysis(lid)
+    return {"ok": True, "analysis": analysis}
+
+
+@app.post("/api/leads/ai-analyze-batch")
+def ai_analyze_batch(payload: AIAnalyzeBatchIn):
+    """批量 AI 分析（单次最多 5 条）；逐条记录额度，单条失败不阻断其它客户。"""
+    ids = []
+    for value in (payload.lead_ids or [])[:5]:
+        try:
+            n = int(value)
+        except (TypeError, ValueError):
+            continue
+        if n > 0 and n not in ids:
+            ids.append(n)
+    if not ids:
+        raise HTTPException(400, "请选择需要分析的客户（单次最多 5 条）")
+    results = []
+    for lid in ids:
+        allowed, reason = ai_quota.check("lead_analysis")
+        if not allowed:
+            results.append({"lead_id": lid, "ok": False, "reason": reason})
+            break
+        try:
+            analysis = prospect_intel.analyze_lead(lid)
+            ai_quota.record("lead_analysis")
+            results.append({"lead_id": lid, "ok": True, "analysis": analysis})
+        except Exception as e:
+            results.append({"lead_id": lid, "ok": False, "reason": str(e)[:240]})
+    return {"ok": any(x.get("ok") for x in results), "results": results, "quota": ai_quota.status()}
+
+
+@app.post("/api/leads/{lid}/verify-email")
+def verify_lead_email_route(lid: int, request: Request):
+    """用企业配置的 ZeroBounce 验证主邮箱；不修改邮箱地址，不自动发信。"""
+    _require_admin(request)
+    try:
+        return email_verify.verify_lead_email(lid)
+    except email_verify.VerifyError as e:
+        raise HTTPException(e.status, str(e))
 
 
 # ---------------- AI 网关（页面上的 AI 能力统一走后端大模型通道） ----------------

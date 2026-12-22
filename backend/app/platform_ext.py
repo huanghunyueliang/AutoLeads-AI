@@ -17,7 +17,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 from typing import Optional
 
-from . import auth, db, license, mailer, platform, platform_llm, platform_settings, security, services
+from . import auth, db, license, mailer, mysql_adapter, platform, platform_llm, platform_settings, security, services
 from .platform import _actor, _is_owner, _require_owner, _tenant_payload
 
 router = APIRouter()
@@ -354,12 +354,10 @@ def _tenant_db_snapshot(tid: int) -> dict:
     out = {"smtp": {"configured": False}, "llm": {"provider": "", "model": "", "has_key": False},
            "email_sources": {}, "outlook": {"connected": False}, "profile": {"company": "", "website": "", "products": 0},
            "recent_activities": []}
-    path = db.tenant_db_path(tid)
-    if not os.path.exists(path):
+    if not db.tenant_db_exists(tid):
         return out
     try:
-        c = sqlite3.connect(path)
-        c.row_factory = sqlite3.Row
+        c = db.tenant_connect(tid)
         try:
             r = c.execute("SELECT provider,host,port,user_email,from_name,app_password FROM smtp_config WHERE id=1").fetchone()
             if r:
@@ -506,6 +504,28 @@ def force_logout_tenant(tid: int, request: Request):
     return {"ok": True, "revoked": revoked, "message": f"已强制下线 {revoked} 个登录会话"}
 
 
+def _backup_mysql_tenant(tid: int, bdir: str):
+    """MySQL 模式下归档租户业务库：逐表导出为 JSON（含列名），供人工恢复。"""
+    db_name = mysql_adapter.tenant_database(tid)
+    conn = mysql_adapter.connect_mysql(db_name)
+    try:
+        tables = [r["name"] for r in conn.execute(
+            "SELECT TABLE_NAME AS name FROM information_schema.TABLES "
+            "WHERE TABLE_SCHEMA=%s AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME", (db_name,)).fetchall()]
+        data = {"database": db_name, "tables": {}}
+        for t in tables:
+            cols = [r["name"] for r in conn.execute(
+                "SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS "
+                "WHERE TABLE_SCHEMA=%s AND TABLE_NAME=%s ORDER BY ORDINAL_POSITION",
+                (db_name, t)).fetchall()]
+            rows = conn.execute(f"SELECT * FROM `{t}`").fetchall()
+            data["tables"][t] = {"columns": cols, "rows": [dict(r) for r in rows]}
+        with open(os.path.join(bdir, "tenant_db.json"), "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2, default=str)
+    finally:
+        conn.close()
+
+
 @router.delete("/api/platform/tenants/{tid}")
 def delete_tenant(tid: int, payload: TenantDeleteIn, request: Request):
     """注销并归档企业：先完整备份（主库记录 + 业务库）到 data/backups，再删除租户与账号；历史审计与授权码记录保留。"""
@@ -520,7 +540,7 @@ def delete_tenant(tid: int, payload: TenantDeleteIn, request: Request):
         m.close()
         raise HTTPException(400, "请输入正确的企业代码以确认注销")
     src_db = db.tenant_db_path(tid)
-    if not os.path.exists(src_db):
+    if not db.tenant_db_exists(tid):
         m.close()
         raise HTTPException(500, "企业业务库不存在，无法保证完整备份，已中止注销；请先恢复业务库后再试")
     ts_tag = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -535,11 +555,14 @@ def delete_tenant(tid: int, payload: TenantDeleteIn, request: Request):
         json.dump(meta, f, ensure_ascii=False, indent=2)
     s = d = None
     try:
-        s = sqlite3.connect(src_db)
-        d = sqlite3.connect(os.path.join(bdir, "tenant.db"))
-        s.backup(d)
-        d.close()
-        s.close()
+        if db.IS_MYSQL:
+            _backup_mysql_tenant(tid, bdir)
+        else:
+            s = sqlite3.connect(src_db)
+            d = sqlite3.connect(os.path.join(bdir, "tenant.db"))
+            s.backup(d)
+            d.close()
+            s.close()
     except Exception as e:
         try:
             if d is not None: d.close()
@@ -562,13 +585,23 @@ def delete_tenant(tid: int, payload: TenantDeleteIn, request: Request):
                f"平台管理员 {actor.get('username')} 注销企业「{row['name']}」（{row['code']}），已备份到 {os.path.basename(bdir)}", _now()))
     m.commit()
     m.close()
-    for suffix in ("", "-wal", "-shm"):
+    if db.IS_MYSQL:
         try:
-            p = src_db + suffix
-            if os.path.exists(p):
-                os.remove(p)
+            conn = mysql_adapter.connect_mysql(mysql_adapter.master_database())
+            try:
+                conn.execute("DROP DATABASE IF EXISTS `" + mysql_adapter.tenant_database(tid) + "`")
+            finally:
+                conn.close()
         except Exception:
             pass
+    else:
+        for suffix in ("", "-wal", "-shm"):
+            try:
+                p = src_db + suffix
+                if os.path.exists(p):
+                    os.remove(p)
+            except Exception:
+                pass
     security.log_event("tenant_deleted",
                        f"平台管理员 {actor.get('username')} 注销企业「{row['name']}」（{row['code']}），备份目录 {os.path.basename(bdir)}",
                        request, username=str(actor.get("username") or ""), tenant_code=str(row["code"] or ""),

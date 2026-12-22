@@ -7,6 +7,7 @@
   EMAIL_PROVIDER=smtp    SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS
 """
 import os
+import ipaddress
 import json
 import re
 import time
@@ -844,6 +845,20 @@ def verify_email_source(source: str, api_key: str, timeout: float = 12.0) -> dic
     if not key:
         raise SourceVerifyError("请先填写 API Key", "invalid")
     t0 = time.time()
+    if source in ("snov", "zerobounce"):
+        try:
+            if source == "snov":
+                from . import snov
+                result = snov.verify_credentials(key, timeout=timeout)
+            else:
+                from . import email_verify
+                result = email_verify.verify_credentials(key, timeout=timeout)
+            return {"ok": True, "kind": "ok", "message": result["message"],
+                    "latency_ms": int((time.time() - t0) * 1000)}
+        except Exception as e:
+            status = getattr(e, "status", 0)
+            kind = "invalid" if status in (400, 401, 403) else ("exhausted" if status == 429 else "network")
+            raise SourceVerifyError(str(e), kind)
     try:
         if source == "apollo":
             resp = httpx.post(
@@ -862,6 +877,8 @@ def verify_email_source(source: str, api_key: str, timeout: float = 12.0) -> dic
             raise SourceVerifyError("该数据源不支持连通性测试", "unknown")
     except httpx.TimeoutException:
         raise SourceVerifyError("连接超时，未能验证 Key（网络问题）", "network")
+    except SourceVerifyError:
+        raise
     except Exception as e:
         raise SourceVerifyError("无法连接数据源：" + redact_error(e)[:120], "network")
 
@@ -1080,12 +1097,92 @@ def _email_rank(em: str, site_domain: str) -> tuple:
 
 
 def _is_private_host(host: str) -> bool:
-    h = (host or "").lower().split(":")[0]
-    if h in ("localhost", "127.0.0.1", "::1", "0.0.0.0") or h.endswith(".local"):
+    """是否为内网 / 回环 / 链路本地 / 保留地址或本机主机名（用于出站抓取安全校验）。"""
+    raw = (host or "").strip().lower()
+    if raw.startswith("["):
+        raw = raw[1:].split("]")[0]
+    elif raw.count(":") == 1:
+        raw = raw.split(":")[0]  # 兼容 host:port 写法
+    raw = raw.split("%")[0]  # 去掉 IPv6 zone id
+    if not raw:
         return True
-    if re.match(r"^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)", h):
+    if raw in ("localhost", "127.0.0.1", "::1", "0.0.0.0") or raw.endswith((".local", ".localhost", ".internal")):
+        return True
+    try:
+        ip = ipaddress.ip_address(raw)
+        if ip.version == 6 and ip.ipv4_mapped is not None:
+            return not ip.ipv4_mapped.is_global
+        return not ip.is_global
+    except ValueError:
+        pass
+    # 非标准数字写法（十进制整数 2130706433、0177.0.0.1、127.1 等）一律按内网处理
+    if re.match(r"^(?:0x[0-9a-f]+|\d+)$", raw) or re.match(r"^[\d.]+$", raw):
+        return True
+    # 显式私有网段规则（保持可读性）
+    if re.match(r"^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)", raw):
         return True
     return False
+
+
+def private_fetch_allowed() -> bool:
+    """仅本机开发 / 自动化测试显式设置 AL_ALLOW_PRIVATE_FETCH=1 时，才允许抓取内网 / 回环地址。
+    默认（含本机经隧道公网暴露的场景）一律禁止访问内网地址，防止 SSRF。"""
+    return (os.getenv("AL_ALLOW_PRIVATE_FETCH") or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _host_resolves_private(host: str) -> bool:
+    """域名是否解析到内网 / 回环 / 保留地址（防 DNS 指向内网或重绑定）；解析失败返回 False。"""
+    try:
+        import socket
+        infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+    except Exception:
+        return False
+    for info in infos or []:
+        try:
+            addr = str(info[4][0] or "").split("%")[0]
+        except Exception:
+            continue
+        if addr and _is_private_host(addr):
+            return True
+    return False
+
+
+def fetch_host_blocked(host: str) -> bool:
+    """出站抓取前的目标地址校验：默认禁止内网 / 回环 / 保留地址及解析到这些地址的域名。"""
+    if private_fetch_allowed():
+        return False
+    h = (host or "").strip().lower()
+    if _is_private_host(h):
+        return True
+    try:
+        ipaddress.ip_address(h)
+        return False  # 合法公网 IP 字面量，无需再做 DNS 解析
+    except ValueError:
+        pass
+    return _host_resolves_private(h)
+
+
+def safe_http_get(client, url: str, max_redirects: int = 3):
+    """手工逐跳校验并跟随重定向的 GET；任一跳命中内网 / 非法协议 / 循环时返回 None。"""
+    from urllib.parse import urljoin, urlparse
+    cur = str(url or "")
+    for _ in range(max_redirects + 1):
+        try:
+            pu = urlparse(cur)
+            host = (pu.hostname or "").lower()
+        except Exception:
+            return None
+        if pu.scheme not in ("http", "https") or not host or fetch_host_blocked(host):
+            return None
+        try:
+            r = client.get(cur)
+        except Exception:
+            return None
+        if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
+            cur = urljoin(str(r.url), r.headers.get("location") or "")
+            continue
+        return r
+    return None
 
 
 def _site_base(website: str) -> str:
@@ -1104,6 +1201,8 @@ EMAIL_SOURCE_DEFAULTS = {
     "manual": {"label": "人工录入", "mode": "system", "enabled": True},
     "apollo": {"label": "Apollo", "mode": "api_key", "enabled": True},
     "hunter": {"label": "Hunter.io", "mode": "api_key", "enabled": True},
+    "snov": {"label": "Snov.io", "mode": "api_key", "enabled": True},
+    "zerobounce": {"label": "ZeroBounce 邮箱验证", "mode": "api_key", "enabled": True},
 }
 
 
@@ -1133,7 +1232,8 @@ def set_email_source_config(source: str, api_key: str = "", enabled: bool = True
         raise ValueError("未知邮箱搜索来源：" + source)
     from . import db
     conn = db.connect()
-    key = (api_key or "").strip()
+    # 系统默认来源（官网公开抓取 / 人工录入）没有 Key 概念，任何传入的 Key 都不落库
+    key = (api_key or "").strip() if EMAIL_SOURCE_DEFAULTS[source].get("mode") == "api_key" else ""
     conn.execute(
         "INSERT INTO email_source_config(source,api_key,enabled,updated_at) VALUES(?,?,?,?) "
         "ON CONFLICT(source) DO UPDATE SET api_key=excluded.api_key,enabled=excluded.enabled,updated_at=excluded.updated_at",
@@ -1364,7 +1464,7 @@ def _find_public_email_on_site(website: str, timeout: float = 6.0, max_pages: in
     is_ip = bool(re.match(r"^\d{1,3}(\.\d{1,3}){3}$", host))
     if parsed.scheme not in ("http", "https") or not (is_ip or re.match(r"^[a-z0-9.-]+\.[a-z]{2,}$", host, re.I)):
         return {"email": "", "source_url": "", "source": "", "pages_tried": []}
-    if is_cloud_runtime() and _is_private_host(host):
+    if fetch_host_blocked(host):
         return {"email": "", "source_url": "", "source": "", "pages_tried": []}
     site_domain = host.replace("www.", "")
     root = f"{parsed.scheme}://{parsed.netloc}"
@@ -1387,16 +1487,13 @@ def _find_public_email_on_site(website: str, timeout: float = 6.0, max_pages: in
             return None
         tried.add(u)
         pages_tried.append(u)
-        try:
-            r = client.get(u)
-            if r.status_code >= 400:
-                return None
-            ct = (r.headers.get("content-type") or "").lower()
-            if ct and ("html" not in ct and "text" not in ct and "xml" not in ct):
-                return None
-            return (str(r.url), r.text[:600000])
-        except Exception:
+        r = safe_http_get(client, u)
+        if r is None or r.status_code >= 400:
             return None
+        ct = (r.headers.get("content-type") or "").lower()
+        if ct and ("html" not in ct and "text" not in ct and "xml" not in ct):
+            return None
+        return (str(r.url), r.text[:600000])
 
     def collect(page_url, html):
         for em in extract_emails_from_html(html):
@@ -1406,7 +1503,7 @@ def _find_public_email_on_site(website: str, timeout: float = 6.0, max_pages: in
         except Exception:
             pass
 
-    with httpx.Client(headers=headers, follow_redirects=True, timeout=timeout_obj) as client:
+    with httpx.Client(headers=headers, follow_redirects=False, timeout=timeout_obj) as client:
         home = fetch(client, base)
         if not home:
             return {"email": "", "source_url": "", "source": "", "pages_tried": pages_tried, **channels}

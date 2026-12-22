@@ -1820,6 +1820,7 @@ td,.out-box,.mail-body,.ib-draft{color:#D8E3F0}
               <div class="form-section"><h3><span class="sec-num">1</span>业务背景</h3>
                 <div class="field"><label>公司名称 / 品牌 <span class="req">*</span></label><input id="profCompany" placeholder="贵司英文品牌名（会出现在开发信签名与 AI 人设里）" oninput="calcProfile()"></div>
                 <div class="field"><label>官网地址 <span class="req">*</span></label><input id="profWebsite" placeholder="https://www.yourcompany.com" oninput="calcProfile()"></div>
+                <div class="field"><label>行业 / 品类关键词（英文） <span class="mini muted">选填 · 用于 Apollo 与 AI 找客户检索关键词</span></label><input id="profIndustry" placeholder="例如 fire starters manufacturer / outdoor heating" oninput="calcProfile()"></div>
                 <div class="field"><label>公司简介 <span class="req">*</span></label><textarea id="profIntro" placeholder="用英文简述贵司是谁、主营什么、优势是什么（AI 写开发信时只会引用这里提供的事实，不会编造）" oninput="calcProfile()"></textarea></div>
                 <div class="frow"><div class="field"><label>目标市场 <span class="req">*</span></label><input id="profMarket" placeholder="例如 EU / US / Global B2B" oninput="calcProfile()"></div><div class="field"><label>商业模式 <span class="req">*</span></label><input id="profBusiness" placeholder="例如 OEM/ODM · Private label · Wholesale" oninput="calcProfile()"></div></div>
                 <div class="field"><label>资质认证</label><input id="profCerts" placeholder="例如 ISO 9001 · CE · FDA（没有可留空，AI 不会编造）" oninput="calcProfile()"></div>
@@ -1986,7 +1987,7 @@ td,.out-box,.mail-body,.ib-draft{color:#D8E3F0}
         <div class="card" id="emailSourceCard" style="margin-bottom:18px">
           <div class="card-head"><h3>邮箱搜索来源 <span class="mini muted">系统默认 + 企业 API Key 接入 · 不预测邮箱</span></h3><span class="tag tag-green" id="sourceModeTag">系统数据源已启用</span></div>
           <div class="card-body">
-            <div class="mini muted" style="margin-bottom:12px;line-height:1.7">默认使用系统数据获取方式：官网公开页面抓取 + 内置买家池 + 人工录入，无需任何 Key。Hunter 支持一键自动获客并永久保存客户资源与多个主次邮箱；自助注册企业默认 1 次平台免费体验，配置企业自己的 Hunter API Key 后不限次数。只接受来源明确给出的邮箱并记录可核验链接，Key 只存服务端，其它企业不可见。</div>
+            <div class="mini muted" style="margin-bottom:12px;line-height:1.7">默认使用官网公开页面抓取 + 内置买家池 + 人工录入，无需 Key。Hunter 与 Snov.io 可按域名补充联系人并永久保存主次邮箱；ZeroBounce 在发信前验证邮箱。自助注册企业默认 1 次 Hunter 平台免费体验，企业自有 Key 不限体验次数。只接受来源明确给出的邮箱并记录可核验链接，Key 只存服务端，其它企业不可见。</div>
             <label class="src-consent" style="display:flex;align-items:flex-start;gap:9px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--border);border-radius:9px;background:rgba(148,163,184,.04);cursor:pointer;line-height:1.7">
               <input type="checkbox" id="sysApiConsent" style="width:17px;height:17px;margin-top:2px;flex:none" onchange="saveSysApiConsent()">
               <span class="mini muted">我已阅读并同意：<b style="color:var(--text)">系统接口使用约定</b>。Apollo / Hunter / 大模型 / 发信等系统接口的密钥一律由平台服务端集中保管，<b style="color:var(--text)">前端不展示密钥，也不回显任何掩码</b>；平台共享 Key 的启用状态仅以「可用 / 不可用」告知。勾选表示我知情并同意平台以共享 Key 提供检索服务。</span>
@@ -2001,7 +2002,17 @@ td,.out-box,.mail-body,.ib-draft{color:#D8E3F0}
               <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;padding-bottom:9px"><input type="checkbox" id="hunterEnabled" checked style="width:16px;height:16px"> 启用</label>
               <button class="btn btn-ghost btn-sm" onclick="testEmailSource('hunter')" style="margin-bottom:9px" title="用当前填写或已保存的 Key 真实探测连通性">测试连接</button>
             </div>
-            <div class="mini muted" style="margin-top:8px">保存新 Key 会先真实探测连通性：无效 Key 直接拒绝保存，网络不可达则放行但标记"未验证"。也可点「测试连接」单独验证。查询后自动永久保存公司资料与全部合规邮箱，并区分主次；Hunter 结果可能为 accept_all / risky，仍需结合来源页判断，不自动发信。自助注册企业默认 1 次平台体验，自有 Key 不限体验次数。</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">
+              <div class="field" style="flex:1;min-width:300px"><label>Snov.io 企业凭据 <span class="mini muted" id="snovStatusTag">未配置</span></label><input id="snovKey" type="password" autocomplete="off" placeholder="API User ID:API Secret（在 Snov.io 账户 API 页面获取）" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px"></div>
+              <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;padding-bottom:9px"><input type="checkbox" id="snovEnabled" checked style="width:16px;height:16px"> 启用</label>
+              <button class="btn btn-ghost btn-sm" onclick="testEmailSource('snov')" style="margin-bottom:9px">测试连接</button>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">
+              <div class="field" style="flex:1;min-width:300px"><label>ZeroBounce API Key <span class="mini muted" id="zerobounceStatusTag">未配置</span></label><input id="zerobounceKey" type="password" autocomplete="off" placeholder="用于发信前验证邮箱；留空并保存即清除" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px"></div>
+              <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;padding-bottom:9px"><input type="checkbox" id="zerobounceEnabled" checked style="width:16px;height:16px"> 启用</label>
+              <button class="btn btn-ghost btn-sm" onclick="testEmailSource('zerobounce')" style="margin-bottom:9px">测试连接</button>
+            </div>
+            <div class="mini muted" style="margin-top:8px">保存新 Key 会先真实探测连通性：无效 Key 直接拒绝保存，网络不可达则放行但标记“未验证”。Snov.io 只保存带可核验来源页的邮箱；ZeroBounce 只更新验证状态，不修改邮箱、不自动发信。Hunter 结果可能为 accept_all / risky，仍需结合来源页判断。</div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
               <button class="btn btn-primary btn-sm" onclick="saveEmailSources()">保存邮箱来源配置</button>
               <button class="btn btn-ghost btn-sm" onclick="loadEmailSources()">刷新状态</button>
@@ -2105,6 +2116,8 @@ td,.out-box,.mail-body,.ib-draft{color:#D8E3F0}
                 <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer"><input type="checkbox" id="pipeCfgApollo" style="width:16px;height:16px"> Apollo 企业检索</label>
                 <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer"><input type="checkbox" id="pipeCfgAI" style="width:16px;height:16px"> 大模型 AI 搜索</label>
                 <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer"><input type="checkbox" id="pipeCfgHunter" style="width:16px;height:16px"> Hunter 补充邮箱并永久保存</label>
+                <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer"><input type="checkbox" id="pipeCfgSnov" style="width:16px;height:16px"> Snov.io 瀑布补全邮箱</label>
+                <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer"><input type="checkbox" id="pipeCfgAiVerify" style="width:16px;height:16px"> AI 候选官网公开证据核验</label>
               </div>
               <div class="mini muted" id="pipeSrcStatus" style="margin-top:9px;line-height:1.7">正在读取各来源可用状态…</div>
             </div>
@@ -2122,6 +2135,25 @@ td,.out-box,.mail-body,.ib-draft{color:#D8E3F0}
           </div>
         </div>
         <div class="card"><div class="card-body" style="padding:24px 28px"><div class="pipe-wrap" id="pipeWrap"></div></div></div>
+        <div class="card" id="aiProspectCard" style="margin-top:16px">
+          <div class="card-head"><h3>AI 找客户 <span class="mini muted">多角度发现 · 官网公开证据核验 · 人工确认后导入</span></h3><span class="tag tag-blue" id="aiProspectStatus">未运行</span></div>
+          <div class="card-body">
+            <div class="mini muted" style="margin-bottom:12px;line-height:1.7">AI 只推荐真实候选公司、官网与公开证据页，不生成邮箱。系统会读取候选官网的标题、正文摘要与公开联系方式；导入时后端再次核验，绝不预测或拼接邮箱。匹配分与痛点分析仅供人工参考。</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+              <div class="field"><label>目标行业</label><input id="aiProspectIndustry" placeholder="留空=企业画像行业" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px"></div>
+              <div class="field"><label>目标市场 / 国家</label><input id="aiProspectRegion" placeholder="例如 Germany / Europe" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px"></div>
+              <div class="field"><label>买家类型</label><input id="aiProspectBuyerType" placeholder="进口商 / 分销商 / 品牌商 / 零售商" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px"></div>
+              <div class="field"><label>补充关键词</label><input id="aiProspectKeywords" placeholder="产品词 / 应用场景 / 采购关键词" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px"></div>
+              <div class="field"><label>候选数量（1–30）</label><input id="aiProspectLimit" type="number" min="1" max="30" value="10" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px"></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
+              <button class="btn btn-primary btn-sm" id="aiProspectFindBtn" onclick="findAiProspects()">开始 AI 找客户</button>
+              <button class="btn btn-ghost btn-sm" id="aiProspectImportBtn" onclick="importAiProspects()" disabled>导入选中的候选</button>
+              <span class="mini muted" id="aiProspectMsg"></span>
+            </div>
+            <div id="aiProspectResults" style="margin-top:14px;display:grid;gap:10px"></div>
+          </div>
+        </div>
         <div class="card" id="campaignHistoryCard" style="margin-top:16px">
           <div class="card-head" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
             <h3 style="display:flex;align-items:center;gap:8px">运行记录 <span class="mini muted" id="campaignHistBrief" style="font-weight:400">读取中…</span></h3>
@@ -2140,13 +2172,14 @@ td,.out-box,.mail-body,.ib-draft{color:#D8E3F0}
         <div class="card"><div class="card-body">
           <div class="lsc-chips" id="leadSrcSummary"></div>
           <div class="lsc-chips" id="leadGradeSummary"></div>
-          <div class="tbl-tools"><input id="leadSearch" placeholder="搜索公司 / 邮箱 / 联系人 / 质量建议…" oninput="renderLeads()"><select id="leadFilter" onchange="renderLeads()"><option value="all">全部状态</option><option value="strong">强相关</option><option value="potential">潜在</option><option value="excluded">已排除</option></select><select id="leadStageFilter" onchange="renderLeads()"><option value="all">全部阶段</option><option value="new">新线索</option><option value="contacted">已联系</option><option value="replied">已回复</option><option value="qualified">有意向</option><option value="quoting">报价中</option><option value="won">成交</option><option value="lost">流失</option></select><select id="leadSrcFilter" onchange="renderLeads()"><option value="all">全部信息源</option><option value="AI搜索">AI 搜索（大模型发现）</option><option value="Apollo">Apollo 数据源</option><option value="SEO">SEO 搜索</option><option value="manual">手动录入</option><option value="Hunter">历史数据源（Hunter）</option><option value="other">未标注</option></select><select id="leadContactFilter" onchange="renderLeads()"><option value="all">全部联系方式</option><option value="email">有邮箱</option><option value="other">非邮箱线索（待补邮箱）</option><option value="none">无联系方式</option></select><select id="leadGradeFilter" onchange="renderLeads()" title="按线索质量分筛选"><option value="all">全部质量</option><option value="A">A · 优先跟进</option><option value="B">B · 可跟进</option><option value="C">C · 培育池</option><option value="D">D · 不建议主动开发</option></select><select id="leadSort" onchange="renderLeads()" title="排序方式"><option value="default">默认排序（相关度）</option><option value="quality">质量分 高 → 低</option><option value="recent">最近活跃优先</option></select><select id="leadStaleFilter" onchange="renderLeads()"><option value="0">全触点活跃度</option><option value="30">≥30 天无触点</option><option value="60">≥60 天无触点</option><option value="90">≥90 天无触点</option></select><select id="leadTagFilter" onchange="renderLeads()"><option value="all">全部标签</option></select><span class="mini muted" id="leadCount" style="margin-left:auto;align-self:center"></span><button class="btn btn-ghost btn-sm" onclick="exportLeadsCSV()" title="导出当前筛选结果为 CSV">↓ 导出 CSV</button></div>
+          <div class="tbl-tools"><input id="leadSearch" placeholder="搜索公司 / 邮箱 / 联系人 / 质量建议…" oninput="renderLeads()"><select id="leadFilter" onchange="renderLeads()"><option value="all">全部状态</option><option value="strong">强相关</option><option value="potential">潜在</option><option value="excluded">已排除</option></select><select id="leadStageFilter" onchange="renderLeads()"><option value="all">全部阶段</option><option value="new">新线索</option><option value="contacted">已联系</option><option value="replied">已回复</option><option value="qualified">有意向</option><option value="quoting">报价中</option><option value="won">成交</option><option value="lost">流失</option></select><select id="leadSrcFilter" onchange="renderLeads()"><option value="all">全部信息源</option><option value="AI搜索">AI 搜索（大模型发现）</option><option value="Apollo">Apollo 数据源</option><option value="SEO">SEO 搜索</option><option value="manual">手动录入</option><option value="Hunter">历史数据源（Hunter）</option><option value="Snov.io">Snov.io 数据源</option><option value="other">未标注</option></select><select id="leadContactFilter" onchange="renderLeads()"><option value="all">全部联系方式</option><option value="email">有邮箱</option><option value="other">非邮箱线索（待补邮箱）</option><option value="none">无联系方式</option></select><select id="leadGradeFilter" onchange="renderLeads()" title="按线索质量分筛选"><option value="all">全部质量</option><option value="A">A · 优先跟进</option><option value="B">B · 可跟进</option><option value="C">C · 培育池</option><option value="D">D · 不建议主动开发</option></select><select id="leadSort" onchange="renderLeads()" title="排序方式"><option value="default">默认排序（相关度）</option><option value="quality">质量分 高 → 低</option><option value="recent">最近活跃优先</option></select><select id="leadStaleFilter" onchange="renderLeads()"><option value="0">全触点活跃度</option><option value="30">≥30 天无触点</option><option value="60">≥60 天无触点</option><option value="90">≥90 天无触点</option></select><select id="leadTagFilter" onchange="renderLeads()"><option value="all">全部标签</option></select><span class="mini muted" id="leadCount" style="margin-left:auto;align-self:center"></span><button class="btn btn-ghost btn-sm" onclick="exportLeadsCSV()" title="导出当前筛选结果为 CSV">↓ 导出 CSV</button></div>
           <div class="bulk-bar" id="leadBulkBar" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--border-radius-md)">
             <span class="mini" style="font-weight:500">已选 <b id="leadSelCount">0</b> 条</span>
             <select id="bulkStage" onchange="bulkLead('stage',this.value)"><option value="">批量改阶段…</option><option value="new">新线索</option><option value="contacted">已联系</option><option value="replied">已回复</option><option value="qualified">有意向</option><option value="quoting">报价中</option><option value="won">成交</option><option value="lost">流失</option></select>
             <select id="bulkStatus" onchange="bulkLead('status',this.value)"><option value="">批量改状态…</option><option value="strong">强相关</option><option value="potential">潜在</option><option value="excluded">已排除</option></select>
             <button class="btn btn-ghost btn-sm" onclick="bulkLead('owner',prompt('批量指定负责人（用户名，留空清空）：','' )||'')">设负责人</button>
             <button class="btn btn-ghost btn-sm" title="把选中的重复线索合并为一条" onclick="bulkMergePrompt()">合并重复</button>
+            <button class="btn btn-ghost btn-sm" title="用 AI 分析选中客户（单次最多 5 条）" onclick="bulkAiAnalyze()">AI 深度分析</button>
             <button class="btn btn-primary btn-sm" title="把选中的线索转为正式客户" onclick="bulkLead('convert')">★ 批量转客户</button>
             <button class="btn btn-ghost btn-sm" style="color:var(--danger)" onclick="bulkLead('delete')">批量删除</button>
             <button class="btn btn-ghost btn-sm" onclick="clearLeadSelection()">取消选择</button>
@@ -2596,6 +2629,7 @@ const $ = id => document.getElementById(id);
 
 /* ===== DATA (运行时由 API 填充，保留默认骨架以便离线降级) ===== */
 let products=[];
+let pendingProducts=[]; // AI 生成的产品草稿：只填在表单里，点「保存基础信息」后才写入产品库
 let leads=[];
 let customersData=[];   // 客户经营视图（正式客户 + 温度 + 往来计数）
 let emails=[];
@@ -2677,7 +2711,7 @@ function applyBrand(p){
   brandProfile=Object.assign({},p||{});
   const b=brand();
   const set=(id,v)=>{const el=$(id); if(el&&document.activeElement!==el) el.value=v||'';};
-  set('profCompany',b.company==='我的企业'?'':b.company); set('profWebsite',b.website); set('profIntro',b.intro);
+  set('profCompany',b.company==='我的企业'?'':b.company); set('profWebsite',b.website); set('profIndustry',b.industry||''); set('profIntro',b.intro);
   set('profMarket',b.market); set('profBusiness',b.business); set('profCerts',b.certs); set('profFactory',b.factory);
   set('profContact',b.contact); set('profRole',b.role); set('profEmail',b.email); set('profWhatsapp',b.whatsapp); set('profSignature',b.signature);
   if($('dashCompany')) $('dashCompany').textContent=b.company;
@@ -2691,7 +2725,7 @@ function applyBrand(p){
 }
 async function aiFillProfile(){
   const btn=$('aiProfileTag'); const hint=$('aiProfileHint');
-  const map={company:'profCompany',website:'profWebsite',intro:'profIntro',market:'profMarket',business_model:'profBusiness',certifications:'profCerts',factory:'profFactory',contact_name:'profContact',contact_role:'profRole',email:'profEmail',whatsapp:'profWhatsapp',signature:'profSignature'};
+  const map={company:'profCompany',website:'profWebsite',industry:'profIndustry',intro:'profIntro',market:'profMarket',business_model:'profBusiness',certifications:'profCerts',factory:'profFactory',contact_name:'profContact',contact_role:'profRole',email:'profEmail',whatsapp:'profWhatsapp',signature:'profSignature'};
   const text=($('profSourceText')&&$('profSourceText').value.trim())||'';
   const website=($('profWebsite')&&$('profWebsite').value.trim())||'';
   if(!text&&!website){ toast('请填写独立站地址（官网地址）或粘贴一段企业资料'); return; }
@@ -2703,13 +2737,24 @@ async function aiFillProfile(){
     const r=await api('/api/profile/ai-generate',{method:'POST',body:JSON.stringify({website:website,text:text,overwrite:!!($('aiProfileOverwrite')&&$('aiProfileOverwrite').checked),current:current})});
     const filled=r.filled||[];
     filled.forEach(k=>{ const el=$(map[k]); if(el&&r.data&&r.data[k]!=null) el.value=String(r.data[k]); });
-    if(btn){ btn.textContent='已生成 '+filled.length+' 项'; btn.className='tag tag-green'; }
+    // 产品库为空时，把 AI 从资料里整理出的产品作为草稿填进产品库（不直接写库，保存基础信息时一起保存）
+    const drafts=Array.isArray(r.products)?r.products:[];
+    let draftCount=0;
+    if(drafts.length&&!products.length&&!pendingProducts.length){
+      pendingProducts=drafts.slice(0,8).map(p=>({em:'🔥',name:String(p.name||''),desc:String(p.description||''),category:String(p.category||p.name||''),price:0,currency:'USD',moq:0,lead_time:''})).filter(p=>p.name);
+      draftCount=pendingProducts.length;
+      renderProdList();
+    }
+    if(btn){ btn.textContent='已生成 '+(filled.length+draftCount)+' 项'; btn.className='tag tag-green'; }
     if(hint){
-      hint.textContent = filled.length
-        ? ('已填入 '+filled.length+' 个空白字段'+(r.from_site?'（含独立站内容）':'')+'，请核对后点「保存基础信息」。')
+      const bits=[];
+      if(filled.length) bits.push(filled.length+' 个空白字段');
+      if(draftCount) bits.push(draftCount+' 个产品草稿（保存后写入产品库）');
+      hint.textContent = (filled.length||draftCount)
+        ? ('已填入 '+bits.join('、')+(r.from_site?('（读取官网 '+((r.site_pages||[]).length||1)+' 个页面）'):'')+'，请核对后点「保存基础信息」。')
         : '没有可补全的空白字段；如需用 AI 结果改写已有内容，请勾选「覆盖已有内容」再生成一次。';
     }
-    toast(filled.length?'AI 草稿已填入表单，请核对后保存':'没有空字段需要填写（已有内容未被覆盖）');
+    toast((filled.length||draftCount)?'AI 草稿已填入表单，请核对后保存':'没有空字段需要填写（已有内容未被覆盖）');
     calcProfile();
   }catch(e){
     if(btn){ btn.textContent='手动填写'; btn.className='tag tag-amber'; }
@@ -2721,7 +2766,7 @@ async function saveProfile(){
   const val=id=>{const el=$(id); return el?String(el.value||'').trim():'';};
   const sigEl=$('profSignature'); const sig=sigEl?String(sigEl.value||''):'';
   const data=Object.assign({},brandProfile,{
-    company:val('profCompany'), website:val('profWebsite'), intro:val('profIntro'), market:val('profMarket'),
+    company:val('profCompany'), website:val('profWebsite'), industry:val('profIndustry'), intro:val('profIntro'), market:val('profMarket'),
     business_model:val('profBusiness'), certifications:val('profCerts'), factory:val('profFactory'),
     contact_name:val('profContact'), contact_role:val('profRole'), email:val('profEmail'), whatsapp:val('profWhatsapp'), signature:sig
   });
@@ -2729,8 +2774,18 @@ async function saveProfile(){
   try{
     const r=await api('/api/profile',{method:'PUT',body:JSON.stringify({data:data})});
     applyBrand((r&&r.data)||data);
+    let added=0;
+    if(pendingProducts.length){
+      for(const p of pendingProducts){
+        try{
+          await api('/api/products',{method:'POST',body:JSON.stringify({emoji:'🔥',name:p.name.slice(0,80),description:(p.desc||'').slice(0,300),category:(p.category||p.name).slice(0,80),price:0,currency:'USD',moq:0})});
+          added++;
+        }catch(e){}
+      }
+      pendingProducts=[]; await reloadProducts();
+    }
     await calcProfile();
-    toast('基础信息已保存');
+    toast(added?('基础信息已保存，并写入 '+added+' 个产品'):'基础信息已保存');
   }catch(e){ toast('保存失败：'+e.message); }
 }
 async function loadFromApi(){
@@ -2825,9 +2880,11 @@ function prodPriceText(p){
 }
 function renderProdList(){
   const box=document.getElementById('prodList'); if(!box) return;
-  if(!products.length){ box.innerHTML='<div class="mini muted" style="padding:12px 4px;line-height:1.8">尚未录入产品。点右上角「＋ 添加产品」录入贵司主营产品（英文名称 + 一句话卖点）：流水线会用它做匹配，开发信会用它做推荐。</div>'; return; }
-  box.innerHTML=products.map(p=>{const pt=prodPriceText(p);return `<div class="prod-item"><div class="prod-ic">${esc(p.em||'📦')}</div><div class="prod-meta"><b>${esc(p.name)}</b><p>${esc(p.desc||'')}</p>${pt?`<p class="mini" style="color:var(--primary);margin-top:2px">报价参数：${esc(pt)}</p>`:'<p class="mini" style="color:var(--warning);margin-top:2px">未填单价：AI 报价时单价会留空待你补充</p>'}</div><span class="tag tag-green">已录入</span>${p.id?`<button class="btn btn-ghost btn-sm" style="flex:none;padding:4px 8px" title="设置单价 / MOQ / 交期，供 AI 报价单引用" onclick="editProductPricing(${p.id})">价格</button><button class="btn btn-ghost btn-sm" style="flex:none;padding:4px 8px" title="从产品库移除" onclick="delProduct(${p.id})">移除</button>`:''}</div>`;}).join('');
+  if(!products.length&&!pendingProducts.length){ box.innerHTML='<div class="mini muted" style="padding:12px 4px;line-height:1.8">尚未录入产品。点右上角「＋ 添加产品」录入贵司主营产品（英文名称 + 一句话卖点）：流水线会用它做匹配，开发信会用它做推荐。</div>'; return; }
+  const drafts=pendingProducts.map((p,i)=>`<div class="prod-item"><div class="prod-ic">${esc(p.em||'🔥')}</div><div class="prod-meta"><b>${esc(p.name)}</b><p>${esc(p.desc||'')}</p><p class="mini" style="color:var(--warning);margin-top:2px">AI 草稿 · 点右上角「保存基础信息」后写入产品库</p></div><span class="tag tag-amber">待保存</span><button class="btn btn-ghost btn-sm" style="flex:none;padding:4px 8px" title="移除这条草稿" onclick="removeDraftProduct(${i})">移除</button></div>`).join('');
+  box.innerHTML=products.map(p=>{const pt=prodPriceText(p);return `<div class="prod-item"><div class="prod-ic">${esc(p.em||'📦')}</div><div class="prod-meta"><b>${esc(p.name)}</b><p>${esc(p.desc||'')}</p>${pt?`<p class="mini" style="color:var(--primary);margin-top:2px">报价参数：${esc(pt)}</p>`:'<p class="mini" style="color:var(--warning);margin-top:2px">未填单价：AI 报价时单价会留空待你补充</p>'}</div><span class="tag tag-green">已录入</span>${p.id?`<button class="btn btn-ghost btn-sm" style="flex:none;padding:4px 8px" title="设置单价 / MOQ / 交期，供 AI 报价单引用" onclick="editProductPricing(${p.id})">价格</button><button class="btn btn-ghost btn-sm" style="flex:none;padding:4px 8px" title="从产品库移除" onclick="delProduct(${p.id})">移除</button>`:''}</div>`;}).join('')+drafts;
 }
+function removeDraftProduct(i){ pendingProducts.splice(i,1); renderProdList(); }
 async function reloadProducts(){
   const p=await api('/api/products');
   products=p.map(x=>({id:x.id,em:x.emoji,name:x.name,desc:x.description,price:x.price||0,currency:x.currency||'USD',moq:x.moq||0,lead_time:x.lead_time||''}));
@@ -3837,20 +3894,24 @@ function renderPipeCfg(d){
   $('pipeCfgApollo').checked=sources.includes('apollo');
   $('pipeCfgAI').checked=sources.includes('ai');
   $('pipeCfgHunter').checked=c.hunter_enrich!==false;
+  $('pipeCfgSnov').checked=c.snov_enrich!==false;
+  $('pipeCfgAiVerify').checked=c.ai_verify_site!==false;
   const ex=c.exclude_keywords||[];
   const llmTxt=!c.use_llm?'关（本地写手）':(d.llm_available?'开':'开 · Key未就绪时自动回退本地写手');
-  $('pipeCfgBrief').textContent=`来源 ${sources.map(x=>x==='ai'?'AI':x==='apollo'?'Apollo':x).join('+')} · Hunter ${c.hunter_enrich!==false?'开':'关'} · 语言 ${(c.outreach_language||'auto')==='english'?'英文':'跟随市场'} · 搜索 ${c.limit??50} 家 · 强相关 ≥${c.strong_score??80} · 每轮最多写信 ${c.max_emails||'不限'} · 排除词 ${ex.length} 个`;
+  $('pipeCfgBrief').textContent=`来源 ${sources.map(x=>x==='ai'?'AI':x==='apollo'?'Apollo':x).join('+')} · Hunter ${c.hunter_enrich!==false?'开':'关'} · Snov ${c.snov_enrich!==false?'开':'关'} · AI官网核验 ${c.ai_verify_site!==false?'开':'关'} · 语言 ${(c.outreach_language||'auto')==='english'?'英文':'跟随市场'} · 搜索 ${c.limit??50} 家 · 强相关 ≥${c.strong_score??80} · 每轮最多写信 ${c.max_emails||'不限'} · 排除词 ${ex.length} 个`;
   const sr=(d&&d.sources)||{};
   const srcLine=$('pipeSrcStatus');
   if(srcLine){
-    const ap=sr.apollo||{}, ai=sr.ai||{}, hu=sr.hunter||{};
+    const ap=sr.apollo||{}, ai=sr.ai||{}, hu=sr.hunter||{}, sn=sr.snov||{}, zb=sr.zerobounce||{};
     const apTxt=ap.configured?'Apollo 可用（Key 由平台服务端保管，前端不展示密钥/掩码）':'Apollo 不可用（'+((ap.reason)||'未配置')+'）';
     const aiTxt=ai.configured?'AI 搜索可用（已配置可用大模型）':'AI 搜索不可用（'+((ai.reason)||'未配置可用大模型')+'）';
     let huTxt;
     if(hu.available){
       huTxt='Hunter 可用'+(hu.mode==='own'?'（企业自有 Key · 不限次）':('（免费剩余 '+(hu.remaining==null?'—':hu.remaining)+' 次）'));
     }else{ huTxt='Hunter 不可用（'+((hu.reason)||'未启用或额度用完')+'）'; }
-    srcLine.textContent='来源状态：'+[apTxt,aiTxt,huTxt].join(' ｜ ');
+    const snTxt=sn.configured?(sn.enabled?'Snov.io 可用':'Snov.io 已停用'):'Snov.io 未配置（'+((sn.reason)||'API User ID:API Secret')+'）';
+    const zbTxt=zb.configured?(zb.enabled?'ZeroBounce 可用':'ZeroBounce 已停用'):'ZeroBounce 未配置';
+    srcLine.textContent='来源状态：'+[apTxt,aiTxt,huTxt,snTxt,zbTxt].join(' ｜ ');
   }
   const msg=$('pipeCfgMsg');
   if(msg){ msg.style.color='var(--muted)'; msg.textContent=d.updated_at?('上次保存：'+d.updated_at):'当前为默认配置，尚未修改'; }
@@ -3872,6 +3933,8 @@ function collectPipeCfg(){
           max_words:Number($('pipeCfgMaxW').value), one_per_lead:$('pipeCfgOne').checked, use_llm:$('pipeCfgLlm').checked,
           discovery_sources:[$('pipeCfgApollo').checked?'apollo':'',$('pipeCfgAI').checked?'ai':''].filter(Boolean),
           hunter_enrich:$('pipeCfgHunter').checked,
+          snov_enrich:$('pipeCfgSnov').checked,
+          ai_verify_site:$('pipeCfgAiVerify').checked,
           outreach_language:($('pipeCfgLang')&&$('pipeCfgLang').value)||'auto'};
 }
 async function savePipeConfig(runAfter){
@@ -3906,7 +3969,8 @@ function updateLeadsFromPipe(){}
 /* ===== LEADS ===== */
 /* ===== 线索库 · 客户信息源 ===== */
 const LEAD_SRC_META={
-  'AI搜索':{key:'AI搜索',label:'AI 搜索',cls:'src-ai',icon:'🔎',short:'大模型发现 · 邮箱公开核验',trust:'大模型推荐候选官网；邮箱仅来自 Hunter 或官网公开页面抓取，不预测、不拼接。未逐站核对首页标题与主营品类，收录不等于已确认采购需求。'},
+  'AI搜索':{key:'AI搜索',label:'AI 搜索',cls:'src-ai',icon:'🔎',short:'多角度发现 · 官网证据核验',trust:'大模型推荐候选官网；可选核对官网标题、正文摘要与公开页面可达性，邮箱仅来自 Hunter / Snov / 官网公开页面，不预测、不拼接。公开页面核验不等于已确认采购需求。'},
+  'Snov.io':{key:'Snov.io',label:'Snov.io',cls:'src-apollo',icon:'🧭',short:'域名联系人补全 · 企业 API',trust:'Snov.io 公开联系人数据：只保存带可核验来源页的邮箱，保留姓名、职位与验证状态；不预测邮箱、不自动发信'},
   'Hunter':{key:'Hunter',label:'Hunter 历史',cls:'src-other',icon:'🕘',short:'历史导入（已停用）',trust:'历史数据源：早期从 Hunter.io 收录的线索，来源已下线，数据保留仅作追溯'},
   'Hunter API':{key:'Hunter API',label:'Hunter.io',cls:'src-apollo',icon:'📇',short:'域名联系人检索 · 企业 API',trust:'Hunter.io 公开收录：保留置信度、验证状态与原始来源页；不等于已确认可投递'},
   'Apollo':{key:'Apollo',label:'Apollo',cls:'src-apollo',icon:'🗂',short:'ICP 画像检索 · 企业 API',trust:'Apollo 数据源：企业配置 API Key 后按理想客户画像实时检索公司'},
@@ -4328,7 +4392,7 @@ function exportLeadsCSV(){
   const stale=parseInt(document.getElementById('leadStaleFilter')?.value||'0',10)||0; if(stale)p.set('stale_days',stale);
   const tag=document.getElementById('leadTagFilter')?.value||'all'; if(tag!=='all')p.set('tag',tag);
   const src=document.getElementById('leadSrcFilter')?.value||'all';
-  const srcMap={'AI搜索':'AI搜索（大模型）','Hunter API':'Hunter API','Hunter':'Hunter','Apollo':'Apollo（企业 API）','SEO':'SEO','manual':'manual'};
+  const srcMap={'AI搜索':'AI搜索（大模型）','Hunter API':'Hunter API','Hunter':'Hunter','Apollo':'Apollo（企业 API）','Snov.io':'Snov.io','SEO':'SEO','manual':'manual'};
   if(src!=='all'&&srcMap[src])p.set('source',srcMap[src]);
   const url='/api/leads/export'+(p.toString()?('?'+p.toString()):'');
   toast('正在导出 CSV…');
@@ -4413,6 +4477,8 @@ async function loadLead360(id, i){
   // 跟进时间线
   const actBody='<div id="leadTimeline" class="mini muted">加载中…</div><div style="display:flex;gap:6px;margin-top:8px"><input id="leadNoteInput" placeholder="记一条跟进：电话 / 邮件 / 会议要点…" style="flex:1"><button class="btn btn-primary btn-sm" onclick="addLeadNote(${id})">添加</button></div>';
   html+=sec('跟进时间线',actBody);
+  // AI 深度分析：读取最新历史，可手动重新分析；结果仅供人工参考，不自动推进阶段或发信。
+  html+=sec('AI 客户深度分析','<div id="leadAiAnalysis" class="mini muted">正在读取最近一次分析…</div><div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="runLeadAiAnalyze('+id+',this)">生成 / 更新 AI 分析</button>'+(l.email?'<button class="btn btn-ghost btn-sm" onclick="verifyLeadEmail('+id+',this)">验证主邮箱</button>':'')+'<span class="mini muted" style="align-self:center">基于客户全触点与官网公开信息，不编造联系人</span></div>');
   // 底部动作
   html+=`<div style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
     <button class="btn btn-ghost btn-sm" onclick="closeLeadSource()">关闭</button>
@@ -4429,6 +4495,79 @@ async function loadLead360(id, i){
   </div>`;
   $('srcModalBody').innerHTML=html;
   loadLeadTimeline(id);
+  loadLeadAiAnalysis(id);
+}
+function _safeEvidenceLink(url){
+  const s=String(url||'');
+  return /^https?:\/\//i.test(s)?esc(s):'';
+}
+function leadAiAnalysisHtml(a){
+  if(!a) return '<span class="mini muted">暂无分析记录。点击上方按钮，综合客户资料、邮件往来、跟进与公开官网信息生成建议。</span>';
+  const list=(items)=>Array.isArray(items)&&items.length?items.map(x=>'<li style="margin:3px 0">'+esc(x)+'</li>').join(''):'<li class="mini muted">暂无</li>';
+  const links=(a.evidence_urls||[]).map(u=>{const safe=_safeEvidenceLink(u);return safe?'<a class="src-link" href="'+safe+'" target="_blank" rel="noopener">来源页 ↗</a>':'';}).filter(Boolean).join(' ')||'<span class="mini muted">无外部证据链接</span>';
+  return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="tag '+(Number(a.fit_score)>=80?'tag-green':Number(a.fit_score)>=50?'tag-amber':'tag-gray')+'">匹配度 '+Number(a.fit_score||0)+'/100</span><b>'+esc(a.buyer_type||'未知')+'</b><span class="mini muted">'+esc((a.created_at||'').replace('T',' ').slice(0,16))+(a.provider?' · '+esc(a.provider):'')+'</span></div>'+
+    '<div style="margin-top:8px;line-height:1.7">'+esc(a.fit_reason||'暂无匹配度说明')+'</div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px"><div><b>潜在痛点</b><ul style="padding-left:18px">'+list(a.pain_points)+'</ul></div><div><b>建议接触角色</b><ul style="padding-left:18px">'+list(a.decision_roles)+'</ul></div><div><b>沟通切入点</b><ul style="padding-left:18px">'+list(a.talking_points)+'</ul></div><div><b>风险提示</b><ul style="padding-left:18px">'+list(a.risk_flags)+'</ul></div></div>'+
+    '<div style="margin-top:10px;padding:9px 11px;background:var(--secondary);border-radius:8px"><b>建议下一步：</b>'+esc(a.next_action||'人工评估')+'</div><div style="margin-top:8px">'+links+'</div><div class="mini muted" style="margin-top:6px">AI 分析仅供人工参考，不自动修改销售阶段、不自动发信。</div>';
+}
+async function loadLeadAiAnalysis(id){
+  const box=$('leadAiAnalysis'); if(!box) return;
+  try{ const r=await api('/api/leads/'+id+'/ai-analysis'); if($('leadAiAnalysis')) box.innerHTML=leadAiAnalysisHtml(r.analysis); }
+  catch(e){ if($('leadAiAnalysis')) box.innerHTML='<span style="color:var(--danger)">读取分析失败：'+esc(e.message)+'</span>'; }
+}
+async function runLeadAiAnalyze(id,btn){
+  if(!confirm('将消耗一次 AI 额度，综合该客户全触点信息生成深度分析。是否继续？')) return;
+  const old=btn?btn.innerHTML:''; if(btn){btn.disabled=true;btn.textContent='AI 分析中…';}
+  try{ const r=await api('/api/leads/'+id+'/ai-analyze',{method:'POST'}); if($('leadAiAnalysis')) $('leadAiAnalysis').innerHTML=leadAiAnalysisHtml(r.analysis); toast('AI 深度分析已保存'); await loadLeadTimeline(id); }
+  catch(e){ toast('AI 分析失败：'+e.message); }
+  finally{ if(btn){btn.disabled=false;btn.innerHTML=old;} }
+}
+async function verifyLeadEmail(id,btn){
+  if(!confirm('将调用 ZeroBounce 验证当前主邮箱，只更新验证状态，不修改邮箱地址、不自动发信。是否继续？')) return;
+  const old=btn?btn.innerHTML:''; if(btn){btn.disabled=true;btn.textContent='验证中…';}
+  try{ const r=await api('/api/leads/'+id+'/verify-email',{method:'POST'}); toast('邮箱验证：'+String(r.status||r.result?.status||'已完成')+'（不自动发信）'); await loadFromApi(); const i=Math.max(0,leads.findIndex(x=>x.id===id)); await loadLead360(id,i); }
+  catch(e){ toast('邮箱验证失败：'+e.message); }
+  finally{ if(btn&&btn.isConnected){btn.disabled=false;btn.innerHTML=old;} }
+}
+async function bulkAiAnalyze(){
+  const ids=selectedLeadIds().slice(0,5); if(!ids.length){toast('请先勾选需要分析的线索（单次最多 5 条）');return;}
+  if(!confirm('将分析选中的 '+ids.length+' 家客户，逐条消耗 AI 额度。是否继续？')) return;
+  try{ const r=await api('/api/leads/ai-analyze-batch',{method:'POST',body:JSON.stringify({lead_ids:ids})}); const ok=(r.results||[]).filter(x=>x.ok).length; toast('AI 分析完成：成功 '+ok+' / '+ids.length+' 家'); await loadFromApi(); }
+  catch(e){ toast('批量分析失败：'+e.message); }
+}
+/* ===== AI 找客户：多角度发现、官网公开证据核验、人工确认导入 ===== */
+let _aiProspects=[];
+function aiProspectWebsite(p){
+  const raw=String(p.website||''); const url=/^https?:\/\//i.test(raw)?raw:'https://'+raw;
+  return _safeEvidenceLink(url);
+}
+function renderAiProspects(items){
+  _aiProspects=items||[];
+  const box=$('aiProspectResults'); if(!box) return;
+  if(!_aiProspects.length){box.innerHTML='<div class="mini muted" style="padding:14px 0">暂无候选。可调整行业、市场与关键词后重试；没有真实结果时不会展示演示数据。</div>';$('aiProspectImportBtn').disabled=true;return;}
+  box.innerHTML=_aiProspects.map((p,i)=>{
+    const site=aiProspectWebsite(p), evidence=_safeEvidenceLink(p.discovery_evidence_url), siteEvidence=_safeEvidenceLink(p.site_evidence_url);
+    return '<div style="border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--secondary)"><div style="display:flex;gap:9px;align-items:flex-start"><input type="checkbox" class="aiProspectCheck" data-index="'+i+'" checked style="margin-top:4px"><div style="flex:1;min-width:0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>'+esc(p.company||p.website||'—')+'</b><span class="tag '+(Number(p.score)>=80?'tag-green':Number(p.score)>=50?'tag-amber':'tag-gray')+'">匹配 '+Number(p.score||0)+'</span><span class="tag '+(p.site_verified?'tag-green':'tag-gray')+'">'+(p.site_verified?'官网公开内容已读取':p.site_checked?'官网待人工核实':'未核验')+'</span></div><div class="mini muted" style="margin-top:4px">'+esc(p.country||'')+' · '+esc(p.industry||'')+' · '+esc(p.buyer_type||'')+'</div>'+(site?'<a class="src-link" href="'+site+'" target="_blank" rel="noopener">'+esc(p.website)+' ↗</a>':'')+' '+(evidence?'<a class="src-link" href="'+evidence+'" target="_blank" rel="noopener">发现依据 ↗</a>':'')+' '+(siteEvidence?'<a class="src-link" href="'+siteEvidence+'" target="_blank" rel="noopener">官网证据 ↗</a>':'')+'</div></div>'+(p.site_summary?'<div class="mini" style="margin-top:8px;line-height:1.7">'+esc(p.site_summary)+'</div>':'')+(p.match_reason?'<div class="mini muted" style="margin-top:6px;line-height:1.7">AI 匹配理由：'+esc(p.match_reason)+'</div>':'')+(p.site_public_email?'<div class="mini" style="margin-top:6px">官网公开邮箱：'+esc(p.site_public_email)+'（导入时后端重新核验）</div>':'')+(p.verification_note?'<div class="mini" style="margin-top:6px;color:var(--warning)">'+esc(p.verification_note)+'</div>':'')+'</div>';
+  }).join('');
+  $('aiProspectImportBtn').disabled=false;
+}
+async function findAiProspects(){
+  const btn=$('aiProspectFindBtn'), msg=$('aiProspectMsg'); if(!btn||btn.disabled) return;
+  btn.disabled=true;btn.textContent='AI 搜索并核验官网中…';msg.textContent='';$('aiProspectStatus').textContent='运行中';
+  try{
+    const r=await api('/api/ai/find-prospects',{method:'POST',body:JSON.stringify({industry:$('aiProspectIndustry').value.trim(),region:$('aiProspectRegion').value.trim(),buyer_type:$('aiProspectBuyerType').value.trim(),keywords:$('aiProspectKeywords').value.trim(),limit:parseInt($('aiProspectLimit').value||'10',10)||10})});
+    renderAiProspects(r.prospects||[]);$('aiProspectStatus').textContent='找到 '+r.count+' 家';msg.textContent='官网公开内容已核验 '+r.verified_count+' 家；请逐条核实后导入。邮箱由后端重新抓取，不采用 AI 生成值。';
+  }catch(e){_aiProspects=[];renderAiProspects([]);$('aiProspectStatus').textContent='失败';msg.textContent=e.message;toast('AI 找客户失败：'+e.message);}
+  finally{btn.disabled=false;btn.textContent='开始 AI 找客户';}
+}
+async function importAiProspects(){
+  const items=Array.from(document.querySelectorAll('.aiProspectCheck:checked')).map(c=>_aiProspects[Number(c.dataset.index)]).filter(Boolean).map(p=>({company:p.company,website:p.website,country:p.country,industry:p.industry,buyer_type:p.buyer_type,score:p.score,discovery_evidence_url:p.discovery_evidence_url,site_evidence_url:p.site_evidence_url}));
+  if(!items.length){toast('请至少选择一条候选客户');return;}
+  if(!confirm('将导入 '+items.length+' 家候选。后端会重新访问官网获取可核验邮箱；没有邮箱或公开联系方式的客户将跳过。是否继续？')) return;
+  const btn=$('aiProspectImportBtn');btn.disabled=true;btn.textContent='导入核验中…';
+  try{const r=await api('/api/ai/find-prospects/import',{method:'POST',body:JSON.stringify({items})});const imported=r.imported||0, skipped=r.skipped||0;$('aiProspectMsg').textContent='导入 '+imported+' 家，跳过 '+skipped+' 家。'+(r.results||[]).filter(x=>!x.ok).map(x=>esc(x.website)+'：'+esc(x.reason)).join('；');$('aiProspectStatus').textContent='已导入 '+imported+' 家';toast('导入完成：成功 '+imported+' 家，跳过 '+skipped+' 家');await loadFromApi();}
+  catch(e){toast('导入失败：'+e.message);}
+  finally{btn.disabled=false;btn.textContent='导入选中的候选';}
 }
 async function setLeadPrimaryContact(leadId,contactId){
   try{
@@ -4740,13 +4879,24 @@ async function loadEmailSources(){
     const ht=$('hunterStatusTag'); if(ht&&h){ ht.textContent=h.configured?((h.enabled?'已启用':'已停用')+' · '+h.key_hint):'未配置'; ht.className='tag '+(h.configured&&h.enabled?'tag-green':'tag-gray'); }
     const hk=$('hunterKey'); if(hk&&h){ hk.value=''; hk.placeholder=h.key_hint?('已保存：'+h.key_hint+'（留空保持不变）'):'填写 Hunter API Key；留空并保存即清除'; }
     const he=$('hunterEnabled'); if(he&&h) he.checked=!!h.enabled;
+    const s=by.snov, z=by.zerobounce;
+    const st=$('snovStatusTag'); if(st&&s){ st.textContent=s.configured?((s.enabled?'已启用':'已停用')+' · '+s.key_hint):'未配置'; st.className='mini muted '+(s.configured&&s.enabled?'':'tag-gray'); }
+    const sk=$('snovKey'); if(sk&&s){ sk.value=''; sk.placeholder=s.key_hint?('已保存：'+s.key_hint+'（留空并保存即清除）'):'API User ID:API Secret'; }
+    const se=$('snovEnabled'); if(se&&s) se.checked=!!s.enabled;
+    const zt=$('zerobounceStatusTag'); if(zt&&z){ zt.textContent=z.configured?((z.enabled?'已启用':'已停用')+' · '+z.key_hint):'未配置'; zt.className='mini muted '+(z.configured&&z.enabled?'':'tag-gray'); }
+    const zk=$('zerobounceKey'); if(zk&&z){ zk.value=''; zk.placeholder=z.key_hint?('已保存：'+z.key_hint+'（留空并保存即清除）'):'填写 ZeroBounce API Key'; }
+    const ze=$('zerobounceEnabled'); if(ze&&z) ze.checked=!!z.enabled;
   }catch(e){ emailSourceMsg('读取邮箱来源配置失败：'+e.message,'var(--danger)'); }
 }
 async function saveEmailSources(){
   const ak=($('apolloKey')&&$('apolloKey').value.trim())||'';
   const hk=($('hunterKey')&&$('hunterKey').value.trim())||'';
+  const sk=($('snovKey')&&$('snovKey').value.trim())||'';
+  const zk=($('zerobounceKey')&&$('zerobounceKey').value.trim())||'';
   const sources=[{source:'apollo', api_key:ak, enabled:!!($('apolloEnabled')&&$('apolloEnabled').checked)},
-                 {source:'hunter', api_key:hk, enabled:!!($('hunterEnabled')&&$('hunterEnabled').checked)}];
+                 {source:'hunter', api_key:hk, enabled:!!($('hunterEnabled')&&$('hunterEnabled').checked)},
+                 {source:'snov', api_key:sk, enabled:!!($('snovEnabled')&&$('snovEnabled').checked)},
+                 {source:'zerobounce', api_key:zk, enabled:!!($('zerobounceEnabled')&&$('zerobounceEnabled').checked)}];
   try{
     const r=await api('/api/email-sources',{method:'PUT',body:JSON.stringify({sources:sources})});
     const verified=(r&&r.verified)||[], warns=(r&&r.warnings)||[];
@@ -4757,12 +4907,16 @@ async function saveEmailSources(){
     emailSourceMsg(msg, warns.length?'var(--warning)':'var(--success)');
     if($('apolloKey')) $('apolloKey').value='';
     if($('hunterKey')) $('hunterKey').value='';
+    if($('snovKey')) $('snovKey').value='';
+    if($('zerobounceKey')) $('zerobounceKey').value='';
     await loadEmailSources();
   }catch(e){ emailSourceMsg('保存失败：'+e.message,'var(--danger)'); }
 }
 async function testEmailSource(source){
-  const input=$(source==='apollo'?'apolloKey':'hunterKey');
-  const label=source==='apollo'?'Apollo':'Hunter.io';
+  const inputMap={apollo:'apolloKey',hunter:'hunterKey',snov:'snovKey',zerobounce:'zerobounceKey'};
+  const labelMap={apollo:'Apollo',hunter:'Hunter.io',snov:'Snov.io',zerobounce:'ZeroBounce'};
+  const input=$(inputMap[source]||'hunterKey');
+  const label=labelMap[source]||source;
   const typed=(input&&input.value.trim())||'';
   emailSourceMsg('正在真实探测 '+label+' 连通性…','var(--muted)');
   try{

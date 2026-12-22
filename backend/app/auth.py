@@ -666,7 +666,7 @@ def register(payload: RegisterIn, request: Request):
                 (tid, username, hash_password(pw), username, email, ts, ts))
             uid = cur2.lastrowid
             m.commit()
-        except sqlite3.IntegrityError:
+        except db.IntegrityError:
             m.rollback()
             raise HTTPException(409, "注册冲突：该邮箱或企业信息已被使用，请更换后重试")
     finally:

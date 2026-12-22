@@ -6,8 +6,9 @@
 - 用量按「当前订阅周期」统计：租户 tenants.ai_period_start 之后（兑换授权码 / 平台重置用量后重新开始）；
 - 试用账户（从未正式开通）：有效额度至少为 AI 功能总数，保证每个功能都能至少用一次；
 - 订阅账户（含已到期）：严格按授权码 / 管理端分配的周期额度使用，不再套用试用保底；
-- 调用前检查：扣除本次后，剩余次数必须 >= 尚未体验过的其它功能数量，避免提前用完试用机会；
-- 某个功能已经体验过后仍可继续使用，但始终为尚未体验的功能预留次数；
+- 调用前检查（仅试用账户）：扣除本次后，剩余次数必须 >= 尚未体验过的其它功能数量，避免提前用完试用机会；
+- 某个功能已经体验过后仍可继续使用，但试用账户始终为尚未体验的功能预留次数；
+- 订阅账户（含已到期 / 已分配小额额度）：不套用上述预留，只要本周期还有剩余次数即可用于任意 AI 功能；
 - 额度用完后，明确需要 AI 的入口会提示；流水线/开发信/回复分析等会自动降级到本地规则，不阻断主流程；
 - 企业配置自己的 API Key 后不限次数（且不受订阅额度约束）；
   平台系统 Key（服务商不限 DeepSeek）计入企业 AI 次数；平台后台把上限设为 0 时也视为不限次数。
@@ -21,6 +22,8 @@ FEATURES = [
     ("profile", "AI 生成企业基础信息"),
     ("icp", "AI 拆解客户画像 / ICP"),
     ("discovery", "AI 自动搜索发现客户"),
+    ("prospect_research", "AI 找客户与官网证据核验"),
+    ("lead_analysis", "AI 客户深度分析"),
     ("outreach", "AI 撰写首封开发信"),
     ("prospect_mail", "AI 编排图文开发信"),
     ("reply_intent", "AI 判断客户回复意向"),
@@ -193,11 +196,14 @@ def check(feature: str):
         return False, (f"AI {scope}已用完（共 {limit} 次）。"
                        "试用账户可联系平台管理端增额或直接授权正式开通；"
                        "订阅账户请续费 / 申请管理端增额，也可在「AI 设置」填写企业自己的 API Key 继续使用。")
-    unused_after = [k for k in KEYS if k not in used and k != key]
-    if remaining - 1 < len(unused_after):
-        return False, ("本次 AI 机会已为其它尚未体验的 AI 功能保留，"
-                       "请先使用还未体验过的 AI 功能；也可联系平台管理端增额，"
-                       "或在「AI 设置」填写企业自己的 API Key 继续使用。")
+    # 只有试用账户（从未正式开通）才为尚未体验的功能预留次数；
+    # 订阅账户按分配额度自主使用（小额额度时也允许反复使用同一功能），不再套用试用保底逻辑。
+    if account_type(row) == "trial":
+        unused_after = [k for k in KEYS if k not in used and k != key]
+        if remaining - 1 < len(unused_after):
+            return False, ("本次 AI 机会已为其它尚未体验的 AI 功能保留，"
+                           "请先使用还未体验过的 AI 功能；也可联系平台管理端增额，"
+                           "或在「AI 设置」填写企业自己的 API Key 继续使用。")
     return True, ""
 
 
@@ -227,9 +233,14 @@ def _build_status(tid: int, row: dict) -> dict:
                 "account_type": account_type(row), "period_start": since,
                 "breakdown": breakdown, "features": feats}
     remaining = max(0, limit - total)
+    is_trial = account_type(row) == "trial"
     for k in KEYS:
-        unused_after = [x for x in KEYS if x not in used and x != k]
-        available = remaining > 0 and (remaining - 1 >= len(unused_after))
+        if is_trial:
+            unused_after = [x for x in KEYS if x not in used and x != k]
+            available = remaining > 0 and (remaining - 1 >= len(unused_after))
+        else:
+            # 订阅账户：只要本周期还有剩余次数即可用于任意功能
+            available = remaining > 0
         feats.append({"key": k, "label": LABELS[k], "used": k in used,
                       "count": breakdown.get(k, 0), "available": available})
     return {"unlimited": False, "limit": limit, "used": total, "remaining": remaining,
