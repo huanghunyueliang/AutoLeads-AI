@@ -180,10 +180,22 @@ body{font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;back
 .step.running .step-title .st-tag{background:var(--primary-l);color:var(--primary)}
 .step-desc{font-size:12px;color:var(--muted);margin-top:5px}
 .step-out{margin-top:13px;padding-top:13px;border-top:1px dashed var(--line);display:none}
-.step.done .step-out{display:block;animation:fade .4s}
+.step.open .step-out,.hstep-io .step-out{display:block;animation:fade .35s}
+.step-head{cursor:pointer;border-radius:8px;padding:2px 4px;margin:-2px -4px}
+.step-head:hover .step-title{color:var(--primary)}
+.step-chevron{font-size:11px;color:var(--primary);white-space:nowrap;user-select:none}
 .out-box{background:#F8FAFC;border-radius:8px;padding:12px;font-size:12.5px;line-height:1.7}
 .out-box b{color:var(--primary)}
 .out-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.io-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.io-box{background:#F8FAFC;border:1px solid var(--line);border-radius:8px;padding:11px 12px;min-width:0}
+.io-label{font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--primary);margin-bottom:7px;display:flex;align-items:center;gap:6px}
+.io-label span{font-size:9px;font-weight:600;color:var(--muted);letter-spacing:1px}
+.io-text{font-size:12.5px;line-height:1.75;white-space:pre-wrap;word-break:break-word;color:#334155}
+.io-items{margin-top:10px}
+.io-item{display:flex;flex-wrap:wrap;gap:4px 10px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#F8FAFC;font-size:12px;line-height:1.6;margin-bottom:6px}
+.io-item b{color:var(--primary);font-weight:600}
+.io-item span{color:#475569;min-width:0;word-break:break-word}
 .out-chip{font-size:11px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:4px 9px}
 .out-chip.hot{border-color:#FCD34D;background:var(--warning-l);color:#92400E}
 .out-chip.cold{border-color:#FECACA;background:var(--danger-l);color:#B91C1C;text-decoration:line-through}
@@ -459,7 +471,7 @@ tr:hover td{background:#FAFBFF}
 /* ===== 登录门禁 & 账号安全 ===== */
 body.locked{overflow:hidden}
 body.locked .app{display:none}
-.auth-gate{position:fixed;inset:0;z-index:900;display:none;align-items:center;justify-content:center;padding:24px;overflow:auto;background:radial-gradient(900px 520px at 10% 6%,rgba(99,102,241,.38),transparent 62%),radial-gradient(760px 520px at 92% 94%,rgba(139,92,246,.26),transparent 62%),linear-gradient(160deg,#0B1020 0%,#111827 55%,#0F172A 100%)}
+.auth-gate{position:fixed;inset:0;z-index:900;display:none;align-items:center;justify-content:center;padding:24px;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:radial-gradient(900px 520px at 10% 6%,rgba(99,102,241,.38),transparent 62%),radial-gradient(760px 520px at 92% 94%,rgba(139,92,246,.26),transparent 62%),linear-gradient(160deg,#0B1020 0%,#111827 55%,#0F172A 100%)}
 .auth-gate.show{display:flex}
 .auth-gate::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:46px 46px;-webkit-mask-image:radial-gradient(circle at 50% 42%,#000 0%,transparent 76%);mask-image:radial-gradient(circle at 50% 42%,#000 0%,transparent 76%)}
 .auth-shell{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 424px;gap:64px;align-items:center;width:min(1020px,100%)}
@@ -610,6 +622,7 @@ body.locked .app{display:none}
   .step-main{padding:12px 13px;min-width:0}
   .step-top{flex-wrap:wrap;gap:6px}
   .step-title{font-size:13px;flex-wrap:wrap}
+  .io-grid{grid-template-columns:minmax(0,1fr)}
   /* 表格：外层容器横滑，表头/单元格不换行挤压 */
   .tbl-tools{gap:8px}
   .tbl-tools input{flex:1 1 100%;width:auto;min-width:0;height:38px}
@@ -660,20 +673,29 @@ body.locked .app{display:none}
   .page-head>.btn,.page-head>div>.btn{flex:1 1 auto;justify-content:center}
 }
 @media(max-width:600px){
-  /* 手机登录页：压缩品牌区，卡片优先 */
-  .auth-gate{align-items:flex-start;padding:16px 13px 24px}
-  .auth-shell{gap:16px;margin:auto 0;width:100%}
+  /* 手机登录页：品牌区精简为一行，登录卡片优先；门禁自身滚动，保证底部内容可达 */
+  .auth-gate{align-items:flex-start;padding:12px 12px 22px}
+  .auth-shell{gap:10px;margin:0;width:100%}
   .auth-intro{text-align:left}
-  .auth-intro .ai-brand .lg{width:34px;height:34px;border-radius:10px}
-  .auth-intro .ai-brand .lg svg{width:18px;height:18px}
-  .auth-intro .ai-brand b{font-size:16.5px}
-  .auth-intro h1{font-size:20px;margin:14px 0 0;line-height:1.35}
-  .auth-intro h1 br{display:none}
-  .auth-intro>p{display:none}
-  .auth-card{padding:24px 18px 20px;border-radius:18px}
-  .auth-card h2{font-size:21px;margin-top:14px}
-  .auth-card .auth-sub{margin-bottom:18px}
-  .auth-input{height:48px}
+  .auth-intro .ai-brand .lg{width:32px;height:32px;border-radius:9px}
+  .auth-intro .ai-brand .lg svg{width:17px;height:17px}
+  .auth-intro .ai-brand b{font-size:16px}
+  .auth-intro .ai-brand small{font-size:10px;margin-top:0}
+  .auth-intro h1{font-size:16px;margin:9px 0 0;line-height:1.35;font-weight:700;letter-spacing:0}
+  .auth-intro h1 br,.auth-intro h1 span{display:inline}
+  .auth-intro>p,.auth-trust,.auth-sources,.auth-points{display:none}
+  .auth-card{padding:18px 16px 16px;border-radius:16px}
+  .auth-eyebrow{font-size:9.5px;padding:3px 8px}
+  .auth-card h2{font-size:19px;margin:8px 0 3px}
+  .auth-card .auth-sub{font-size:11.5px;margin-bottom:12px;line-height:1.55}
+  .auth-field{margin-bottom:10px}
+  .auth-field>span{font-size:11.5px;margin-bottom:4px}
+  .auth-input{height:44px}
+  .auth-row{margin:0 0 11px}
+  .auth-btn{height:44px}
+  .auth-card .auth-foot{margin-top:11px;padding-top:9px;font-size:10.5px}
+  .auth-card .auth-guide{margin-top:9px;padding:8px 10px;font-size:11.5px}
+  .auth-note{padding:8px 10px;margin-bottom:11px;font-size:11.5px}
 }
 @media(max-width:380px){
   .g4{gap:9px}
@@ -814,7 +836,8 @@ body::before{
   -webkit-mask-image:radial-gradient(circle at 50% 20%,#000 0%,transparent 78%);
   mask-image:radial-gradient(circle at 50% 20%,#000 0%,transparent 78%);
 }
-.app,.pf-gate,.auth-gate{position:relative;z-index:1}
+.app{position:relative;z-index:1}
+.pf-gate,.auth-gate{z-index:900}
 .sidebar{
   background:linear-gradient(180deg,rgba(12,27,47,.92),rgba(6,15,28,.86));
   border-right:1px solid rgba(148,163,184,.14);
@@ -931,8 +954,13 @@ select option{background:#0B1728;color:#EAF2FF}
 .step-title .st-tag{background:rgba(148,163,184,.09);color:#B8C7DA}
 .step.done .step-title .st-tag{background:var(--success-l);color:#6EE7B7}
 .step.running .step-title .st-tag{background:var(--primary-l);color:#5EEAD4}
-.out-box{background:rgba(5,14,27,.46);border:1px solid rgba(148,163,184,.1);color:#D2DDEB}
+.out-box{background:#0B1B2E;border:1px solid rgba(148,163,184,.16);color:#D2DDEB}
 .out-box b{color:#5EEAD4}
+.io-box,.io-item{background:#0B1B2E;border-color:rgba(148,163,184,.18);color:#D8E3F0}
+.io-text,.io-item span{color:#D8E3F0}
+.io-label,.io-item b{color:#5EEAD4}
+.io-label span{color:#93A9C3}
+.step-chevron{color:#5EEAD4}
 .out-chip{background:rgba(255,255,255,.04);border-color:var(--border);color:#C9D6E6}
 .out-chip.hot{background:rgba(251,191,36,.09);border-color:rgba(251,191,36,.24);color:#FCD34D}
 .out-chip.cold{background:rgba(251,113,133,.08);border-color:rgba(251,113,133,.2);color:#FDA4AF}
@@ -1098,10 +1126,8 @@ body.pf-mode{background:
   .dashboard-head .page-title{font-size:22px}
 }
 @media(max-width:600px){
-  .auth-shell{gap:16px}
-  .auth-trust{margin-top:12px}
-  .auth-trust span{font-size:10.5px;padding:5px 9px}
-  .auth-sources{display:none}
+  .auth-shell{gap:10px;margin:0}
+  .auth-trust,.auth-sources,.auth-points,.auth-intro>p{display:none}
   .auth-card{background:linear-gradient(145deg,rgba(19,34,56,.94),rgba(8,19,35,.96))}
   .dashboard-head{padding:20px 16px;border-radius:16px}
   .dashboard-head .page-title{font-size:20px}
@@ -1166,7 +1192,7 @@ body{
 .co-site,.em-copy,.ver-btn,.em-note,.src-cell-note,.pf-tbl th,.step-desc,.funnel-label,.progress-info p{color:#B8C7DA}
 .cockpit-kpi .k-label,.cockpit-kpi .k-note,.cockpit-panel-head span,.priority-main span,.cockpit-empty,.trend-col span{color:#A9BACE}
 input::placeholder,textarea::placeholder{color:#8499B2!important;opacity:1}
-td,.out-box,.mail-body,.ib-draft{color:#D8E3F0}
+td,.out-box,.io-text,.io-item span,.mail-body,.ib-draft{color:#D8E3F0}
 @media(max-width:600px){
   .sidebar::after,.topbar::after,.card:not(.stat)::after,.auth-card::after,.cockpit-score::before,
   .pf-top::after,.pf-nav::before,.toast::before,.src-box::before,.mv-box::before,.me-modal::before,.lyr-box::before{
@@ -1820,7 +1846,7 @@ td,.out-box,.mail-body,.ib-draft{color:#D8E3F0}
               <div class="form-section"><h3><span class="sec-num">1</span>业务背景</h3>
                 <div class="field"><label>公司名称 / 品牌 <span class="req">*</span></label><input id="profCompany" placeholder="贵司英文品牌名（会出现在开发信签名与 AI 人设里）" oninput="calcProfile()"></div>
                 <div class="field"><label>官网地址 <span class="req">*</span></label><input id="profWebsite" placeholder="https://www.yourcompany.com" oninput="calcProfile()"></div>
-                <div class="field"><label>行业 / 品类关键词（英文） <span class="mini muted">选填 · 用于 Apollo 与 AI 找客户检索关键词</span></label><input id="profIndustry" placeholder="例如 fire starters manufacturer / outdoor heating" oninput="calcProfile()"></div>
+                <div class="field"><label>行业 / 品类关键词（英文） <span class="req">*</span> <span class="mini muted">必填 · 决定 Apollo 与 AI 找客户的检索方向</span></label><input id="profIndustry" placeholder="例如 fire starters manufacturer / outdoor heating / BBQ accessories" oninput="calcProfile()"></div>
                 <div class="field"><label>公司简介 <span class="req">*</span></label><textarea id="profIntro" placeholder="用英文简述贵司是谁、主营什么、优势是什么（AI 写开发信时只会引用这里提供的事实，不会编造）" oninput="calcProfile()"></textarea></div>
                 <div class="frow"><div class="field"><label>目标市场 <span class="req">*</span></label><input id="profMarket" placeholder="例如 EU / US / Global B2B" oninput="calcProfile()"></div><div class="field"><label>商业模式 <span class="req">*</span></label><input id="profBusiness" placeholder="例如 OEM/ODM · Private label · Wholesale" oninput="calcProfile()"></div></div>
                 <div class="field"><label>资质认证</label><input id="profCerts" placeholder="例如 ISO 9001 · CE · FDA（没有可留空，AI 不会编造）" oninput="calcProfile()"></div>
@@ -2081,8 +2107,8 @@ td,.out-box,.mail-body,.ib-draft{color:#D8E3F0}
 
       <!-- PIPELINE -->
       <section class="page" id="page-pipeline">
-        <div class="page-head"><div><div class="page-title">获客流水线</div><div class="page-desc">五步工作流：画像 → 搜索 → 初筛 → 匹配 → 写信。点击「运行」逐步查看 AI 输出；每一步的阈值、数量和规则都可在下方「流水线配置」里按需调整。</div></div>
-          <div style="display:flex;gap:9px"><button class="btn btn-ghost btn-sm" onclick="resetPipeline()">重置</button><button class="btn btn-primary" id="runAll" onclick="runAll()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 3l14 9-14 9V3z"/></svg>一键运行全部</button></div>
+        <div class="page-head"><div><div class="page-title">获客流水线</div><div class="page-desc">五步工作流：画像 → 搜索 → 初筛 → 匹配 → 写信。点击任意步骤可展开查看该步的真实输入与输出明细；每一步的阈值、数量和规则都可在下方「流水线配置」里按需调整。</div></div>
+          <div style="display:flex;gap:9px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="toggleAllPipeSteps(true)">全部展开</button><button class="btn btn-ghost btn-sm" onclick="toggleAllPipeSteps(false)">全部收起</button><button class="btn btn-ghost btn-sm" onclick="resetPipeline()">重置</button><button class="btn btn-primary" id="runAll" onclick="runAll()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 3l14 9-14 9V3z"/></svg>一键运行全部</button></div>
         </div>
         <div class="card" id="pipeCfgCard" style="margin-bottom:16px">
           <div class="card-head" style="cursor:pointer" onclick="togglePipeCfg()">
@@ -2637,11 +2663,26 @@ let emails=[];
 const funnelData=[{l:"线索库",v:0,c:"#6366F1"},{l:"强相关",v:0,c:"#818CF8"},{l:"已发开发信",v:0,c:"#3B82F6"},{l:"客户回复",v:0,c:"#F59E0B"},{l:"报价/订单",v:0,c:"#8B5CF6"},{l:"成交",v:0,c:"#10B981"}];
 
 const pipeSteps=[
-  {title:"拆客户画像",tag:"AI 分析",desc:"把公司资料与种子客户交给 AI，拆解出理想客户画像（ICP）",out:`<b>输入：</b> 你填写的「基础信息」/ 产品库 / 种子客户<br><b>输出 ICP 画像：</b> 按目标市场、行业、采购规模、渠道类型与最看重的资质，描述最值得开发的客户。`,chips:["行业：按你的资料","地区：目标市场","模式：批发+贴牌","规模：中小型连锁"]},
-  {title:"自动获客与邮箱核验",tag:"Apollo / AI / Hunter",desc:"从 Apollo 与大模型发现公司，Hunter 补充联系人，官网公开邮箱兜底；不预测邮箱",out:`<b>搜索条件：</b> 按企业画像、产品与目标市场检索<br><b>结果：</b> 候选公司去重，只保留有可追溯邮箱的客户进入初筛。`,chips:["Apollo / AI 发现","Hunter 永久保存","真实邮箱可追溯"]},
-  {title:"行业排除规则初筛",tag:"规则过滤",desc:"按数据源行业字段与排除词过滤；本步不逐站审阅官网",out:`<b>排除规则：</b> 按「流水线配置」里的行业排除词过滤候选公司。<br><b>初筛结果：</b> 未被规则排除且具有真实邮箱的客户继续评分。`,chips:["cold 行业排除词","真实邮箱准入","不做逐站真实性承诺"]},
-  {title:"来源匹配分筛选",tag:"阈值筛选",desc:"按数据源匹配分与自定义阈值划分强相关/潜在客户，分数不等同于确认采购需求",out:`<b>匹配逻辑：</b> 采用 Apollo 行业匹配分或大模型返回的匹配分。<br><b>结果：</b> 分数 ≥ 强相关阈值进入写信名单。`,chips:["hot 强相关","潜在客户","已排除"]},
-  {title:"生成个性化开发信",tag:"AI 写手",desc:"一户一信：为每家强相关客户写 1 封高质量开发信，突出你的主推产品",out:`<b>已生成：</b> 每家强相关客户各 1 封开发信（图文版），已存入「开发信」模块，等待人工审核发送。已有开发信的客户自动跳过，不会重复生成。<br><b style="color:var(--warning)">卡点：</b> 发送前需人工审核，避免垃圾邮件与合规风险。`,chips:["hot 每户 1 封待审核","✓ 一户一信不重复","✓ 推你的主推产品","✓ 首封不谈报价"]}
+  {title:"拆客户画像",tag:"AI 分析",desc:"把公司资料与种子客户交给 AI，拆解出理想客户画像（ICP）",
+   input:"· 输入来源：基础信息 / 产品库 / 种子客户 / 流水线配置\n· 运行后展示实际使用的企业、行业、目标市场、产品数量与画像生成方式",
+   out:"· 运行后展示真实生成的 ICP 画像（目标买家类型、采购场景、英文关键词、排除客户）",
+   chips:["行业：按你的资料","地区：目标市场","模式：批发+贴牌","规模：中小型连锁"]},
+  {title:"自动获客与邮箱核验",tag:"Apollo / AI / Hunter",desc:"从 Apollo 与大模型发现公司，Hunter 补充联系人，官网公开邮箱兜底；不预测邮箱",
+   input:"· 输入来源：第 1 步 ICP 画像 + 流水线配置\n· 运行后展示启用的来源、每轮上限、已排除的重复域名与邮箱补全规则",
+   out:"· 运行后展示各来源真实返回数量、去重与补全统计、进入初筛的候选样例",
+   chips:["Apollo / AI 发现","Hunter 永久保存","真实邮箱可追溯"]},
+  {title:"行业排除规则初筛",tag:"规则过滤",desc:"按数据源行业字段与排除词过滤；本步不逐站审阅官网",
+   input:"· 输入来源：第 2 步候选 + 行业排除关键词\n· 运行后展示实际生效的排除词、待初筛数量与判定字段",
+   out:"· 运行后展示过滤前后数量、被排除公司及命中词样例",
+   chips:["cold 行业排除词","真实邮箱准入","不做逐站真实性承诺"]},
+  {title:"来源匹配分筛选",tag:"阈值筛选",desc:"按数据源匹配分与自定义阈值划分强相关/潜在客户，分数不等同于确认采购需求",
+   input:"· 输入来源：第 3 步保留候选 + 强相关/潜在分数阈值\n· 运行后展示实际阈值、待评分数量与分数来源",
+   out:"· 运行后展示强相关 / 潜在数量与按分数排序的候选样例",
+   chips:["hot 强相关","潜在客户","已排除"]},
+  {title:"生成个性化开发信",tag:"AI 写手",desc:"一户一信：为每家强相关客户写 1 封高质量开发信，突出你的主推产品",
+   input:"· 输入来源：第 4 步强相关客户 + 基础信息 / 产品库 + 写信配置\n· 运行后展示撰写方式、一户一信、上限、语言、词数与主推产品",
+   out:"· 运行后展示实际生成封数、跳过/限额原因与开发信样例（发送前需人工审核）",
+   chips:["hot 每户 1 封待审核","✓ 一户一信不重复","✓ 推你的主推产品","✓ 首封不谈报价"]}
 ];
 
 /* ===== STATE ===== */
@@ -2784,8 +2825,10 @@ async function saveProfile(){
       }
       pendingProducts=[]; await reloadProducts();
     }
-    await calcProfile();
-    toast(added?('基础信息已保存，并写入 '+added+' 个产品'):'基础信息已保存');
+    const c=await calcProfile();
+    const needIndustry=c&&Array.isArray(c.missing)&&c.missing.includes('industry');
+    toast((added?('基础信息已保存，并写入 '+added+' 个产品'):'基础信息已保存')
+      +(needIndustry?'；请补填「行业 / 品类关键词（英文）」后再运行获客流水线':''));
   }catch(e){ toast('保存失败：'+e.message); }
 }
 async function loadFromApi(){
@@ -2921,18 +2964,22 @@ async function delProduct(id){
   try{ await api('/api/products/'+id,{method:'DELETE'}); await reloadProducts(); toast('已移除：'+p.name); }
   catch(e){ toast('移除失败：'+e.message); }
 }
-function applyCompleteness(pct, unlocked){
+function applyCompleteness(pct, unlocked, missingLabels){
   $('ringFill').setAttribute('stroke-dashoffset',100.5*(1-pct/100));
   $('progFill').style.width=pct+'%';
   $('pctText').textContent=pct+'%';
-  $('profileHint').textContent=unlocked?'资料完整，AI 获客流水线已解锁':'填写完成后即可解锁 AI 获客流水线';
+  const miss=Array.isArray(missingLabels)?missingLabels:[];
+  $('profileHint').textContent=unlocked?'资料完整，AI 获客流水线已解锁'
+    :(miss.length?'还缺必填项：'+miss.join('、')+'（填完即可解锁 AI 获客流水线）':'填写完成后即可解锁 AI 获客流水线');
   $('navLock').style.display=unlocked?'none':'block';
 }
 async function calcProfile(){
   try{
     const c=await api('/api/profile/completeness');
-    applyCompleteness(c.percent,c.unlocked);
-  }catch(e){ applyCompleteness(100,true); }
+    const labels={company:'公司名称 / 品牌',website:'官网地址',industry:'行业 / 品类关键词（英文）',intro:'公司简介',market:'目标市场',business_model:'商业模式',contact_name:'联系人姓名',email:'邮箱'};
+    applyCompleteness(c.percent,c.unlocked,c.missing_labels||(c.missing||[]).map(k=>labels[k]||k));
+    return c;
+  }catch(e){ applyCompleteness(100,true); return null; }
 }
 
 /* ===== WEBSITE ===== */
@@ -2949,37 +2996,68 @@ async function recrawlSite(){
   }catch(e){toast('抓取失败：'+e.message);}
 }
 
-/* ===== PIPELINE ===== */
+/* ===== PIPELINE：点击每一步展开输入 / 输出明细 ===== */
+let pipeResults=null;
+let pipeOpen=[false,false,false,false,false];
+function chipHtml(c){
+  const t=String(c||'');
+  return `<span class="out-chip ${t.startsWith('cold')?'cold':t.startsWith('hot')?'hot':''}">${esc(t)}</span>`;
+}
+function stepIoHtml(s){
+  const chips=(s.chips||[]).map(chipHtml).join('');
+  const items=(s.items||[]).slice(0,8).map(it=>`<div class="io-item"><b>${esc(it.title||'')}</b><span>${esc(it.detail||'')}</span></div>`).join('');
+  return '<div class="step-out"><div class="io-grid">'+
+    '<div class="io-box"><div class="io-label">输入 <span>INPUT</span></div><div class="io-text">'+esc(s.input||'—')+'</div></div>'+
+    '<div class="io-box"><div class="io-label">输出 <span>OUTPUT</span></div><div class="io-text">'+esc(s.out||'—')+'</div></div>'+
+    '</div>'+(items?'<div class="io-items"><div class="io-label">明细样例 <span>SAMPLES</span></div>'+items+'</div>':'')+
+    (chips?'<div class="out-chips">'+chips+'</div>':'')+'</div>';
+}
 function renderPipe(){
-  document.getElementById('pipeWrap').innerHTML=pipeSteps.map((s,i)=>{
-    const st=pipeState[i];const cls=st===2?'done':st===1?'running':'';
+  const wrap=$('pipeWrap'); if(!wrap) return;
+  const liveSteps=(pipeResults&&pipeResults.steps)||[];
+  wrap.innerHTML=pipeSteps.map((s,i)=>{
+    const st=pipeState[i];const cls=(st===2?'done':st===1?'running':'')+(pipeOpen[i]?' open':'');
     const tagTxt=st===2?'已完成':st===1?'运行中…':'待运行';
-    const btn=st===2?'':st===1?'<span class="mini muted">任务执行中…</span>':`<button class="btn btn-primary btn-sm" onclick="executePipeline()">运行完整任务</button>`;
-    return `<div class="step ${cls}" id="step-${i}"><div class="step-num">${st===2?'✓':i+1}</div><div class="step-main"><div class="step-top"><div><div class="step-title">${s.title}<span class="st-tag">${tagTxt}</span></div><div class="step-desc">${s.desc}</div></div><div>${btn}<span class="mini muted" style="margin-left:8px">${s.tag}</span></div></div><div class="step-out"><div class="out-box">${s.out}<div class="out-chips">${s.chips.map(c=>`<span class="out-chip ${c.startsWith('cold')?'cold':c.startsWith('hot')?'hot':''}">${c}</span>`).join('')}</div></div></div></div></div>`;
+    const btn=st===2?'':st===1?'<span class="mini muted">任务执行中…</span>':`<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();executePipeline()">运行完整任务</button>`;
+    const live=liveSteps[i];
+    const view=live?{input:live.input||'—',out:live.output||'—',chips:live.chips||[],items:live.items||[]}:s;
+    return `<div class="step ${cls}" id="step-${i}"><div class="step-num">${st===2?'✓':i+1}</div><div class="step-main">`+
+      `<div class="step-head" onclick="togglePipeStep(${i})" role="button" tabindex="0" aria-expanded="${pipeOpen[i]?'true':'false'}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();togglePipeStep(${i})}">`+
+      `<div class="step-top"><div><div class="step-title">${esc(s.title)}<span class="st-tag">${tagTxt}</span></div><div class="step-desc">${esc(s.desc)}</div></div>`+
+      `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">${btn}<span class="mini muted">${esc(s.tag)}</span><span class="step-chevron">${pipeOpen[i]?'收起 ▴':'展开输入/输出 ▾'}</span></div></div></div>`+
+      stepIoHtml(view)+'</div></div>';
   }).join('');
 }
-let pipeResults=null;
+function togglePipeStep(i){ if(i<0||i>=pipeSteps.length) return; pipeOpen[i]=!pipeOpen[i]; renderPipe(); }
+function toggleAllPipeSteps(open){ pipeOpen=pipeSteps.map(()=>!!open); renderPipe(); }
 const stripHtml=s=>String(s).replace(/<br\s*\/?>/gi,' ').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
 let pipelineRunning=false;
+function pipelineAnchorReady(){
+  const ind=String((brandProfile&&brandProfile.industry)||'').trim();
+  const hasProd=(products||[]).some(p=>String(p.name||'').trim()||String(p.category||'').trim());
+  return !!(ind||hasProd);
+}
 async function executePipeline(){
   if(pipelineRunning) return;
+  if(!pipelineAnchorReady()){
+    toast('请先在「基础信息」填写「行业 / 品类关键词（英文）」，或先在「产品库」添加至少一个产品，再运行获客流水线');
+    if(typeof go==='function') go('profile');
+    const el=$('profIndustry'); if(el) setTimeout(()=>el.focus(),100);
+    return;
+  }
   pipelineRunning=true;
   let completed=false;
   const btn=$('runAll');if(btn){btn.disabled=true;btn.textContent='获客任务运行中，请稍候…';}
   try{
     const r=await api('/api/pipeline/run',{method:'POST',body:JSON.stringify({name:'获客任务'})});
     pipeResults=r;
-    pipeState=[2,2,2,2,2];renderPipe();
-    (r.steps||[]).forEach((out,i)=>{
-      const box=document.querySelector('#step-'+i+' .out-box');
-      if(box) box.innerHTML=`<b>输出：</b>${esc(out.output)}<div class="out-chips">${(out.chips||[]).map(c=>`<span class="out-chip ${c.startsWith('cold')?'cold':c.startsWith('hot')?'hot':''}">${esc(c)}</span>`).join('')}</div>`;
-    });
+    pipeState=[2,2,2,2,2];pipeOpen=pipeSteps.map(()=>true);renderPipe();
     completed=true;
     try{ await loadFromApi(); }catch(refreshError){ console.warn('获客结果刷新失败：'+refreshError.message); }
     try{ await loadCampaignHistory(); }catch(e){ console.warn('运行记录刷新失败：'+e.message); }
     toast(`任务完成：${r.strong_count} 家强相关 · ${r.emails_generated} 封开发信待审核`);
   }catch(e){
-    if(!completed){ pipeResults=null;pipeState=[0,0,0,0,0];renderPipe(); }
+    if(!completed){ pipeResults=null;pipeState=[0,0,0,0,0];pipeOpen=[false,false,false,false,false];renderPipe(); }
     toast((completed?'获客已完成，但页面刷新失败：':'获客任务未完成：')+e.message);
   }finally{
     pipelineRunning=false;
@@ -3021,9 +3099,21 @@ function campaignStepsHtml(c){
     return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'+names.map((n,i)=>'<span class="mini" style="padding:3px 9px;border:1px solid var(--border);border-radius:8px;color:'+(state[i]===2?'var(--success)':'var(--muted)')+'">'+n+' '+(state[i]===2?'✓':'·')+'</span>').join('')+'</div>';
   }
   return '<div style="display:flex;flex-direction:column;gap:8px;margin:6px 0">'+steps.map((s,i)=>{
-    const chips=(s.chips||[]).map(c=>'<span class="out-chip '+(String(c).startsWith('cold')?'cold':String(c).startsWith('hot')?'hot':'')+'">'+esc(c)+'</span>').join('');
-    return '<div style="border:1px solid var(--border);border-radius:8px;padding:9px 11px"><div class="mini" style="color:var(--primary);margin-bottom:4px">'+(i+1)+'. '+esc(s.title||names[i]||('步骤'+(i+1)))+'</div><div style="font-size:12.5px;line-height:1.7">'+esc(s.output||'—')+'</div>'+(chips?'<div class="out-chips">'+chips+'</div>':'')+'</div>';
+    const view={input:s.input||'（该历史记录未保存输入明细）',out:s.output||'—',chips:s.chips||[],items:s.items||[]};
+    return '<div style="border:1px solid var(--border);border-radius:8px;padding:9px 11px">'+
+      '<div class="step-head" onclick="toggleHistStep('+c.id+','+i+')" style="display:flex;align-items:center;gap:8px">'+
+        '<span class="mini" style="color:var(--primary)">'+(i+1)+'. '+esc(s.title||names[i]||('步骤'+(i+1)))+'</span>'+
+        '<span style="flex:1"></span><span class="step-chevron" id="histStepTog'+c.id+'_'+i+'">收起 ▴</span>'+
+      '</div>'+
+      '<div class="hstep-io" id="histStepIO'+c.id+'_'+i+'">'+stepIoHtml(view)+'</div></div>';
   }).join('')+'</div>';
+}
+function toggleHistStep(cid,i){
+  const d=$('histStepIO'+cid+'_'+i), t=$('histStepTog'+cid+'_'+i);
+  if(!d) return;
+  const show=d.style.display==='none';
+  d.style.display=show?'block':'none';
+  if(t) t.textContent=show?'收起 ▴':'展开输入/输出 ▾';
 }
 function renderCampaignHistory(list){
   const body=$('campaignHistBody'); if(!body) return;
@@ -3873,7 +3963,7 @@ async function runAll(){
   }
   executePipeline();
 }
-function resetPipeline(){pipeState=[0,0,0,0,0];pipeResults=null;renderPipe();$('statStrong').textContent=(analyticsData&&analyticsData.strong)||0;toast('流水线已重置（仅清空本页步骤显示，库内线索与开发信不受影响）');}
+function resetPipeline(){pipeState=[0,0,0,0,0];pipeResults=null;pipeOpen=[false,false,false,false,false];renderPipe();$('statStrong').textContent=(analyticsData&&analyticsData.strong)||0;toast('流水线已重置（仅清空本页步骤显示，库内线索与开发信不受影响）');}
 
 /* ===== 流水线配置（阈值 / 数量 / 规则，保存后下次运行生效） ===== */
 let pipeCfgData=null;

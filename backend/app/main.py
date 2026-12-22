@@ -732,12 +732,18 @@ def profile_completeness():
     row = conn.execute("SELECT data FROM profile WHERE id=1").fetchone()
     conn.close()
     data = json.loads(row["data"])
-    required = ["company", "website", "intro", "market", "business_model",
+    required = ["company", "website", "industry", "intro", "market", "business_model",
                 "contact_name", "email"]
+    labels = {"company": "公司名称 / 品牌", "website": "官网地址",
+              "industry": "行业 / 品类关键词（英文）", "intro": "公司简介",
+              "market": "目标市场", "business_model": "商业模式",
+              "contact_name": "联系人姓名", "email": "邮箱"}
     filled = sum(1 for k in required if str(data.get(k, "")).strip())
     pct = round(filled / len(required) * 100)
+    missing = [k for k in required if not str(data.get(k, "")).strip()]
     return {"percent": pct, "filled": filled, "total": len(required),
-            "missing": [k for k in required if not str(data.get(k, "")).strip()],
+            "missing": missing,
+            "missing_labels": [labels.get(k, k) for k in missing],
             "unlocked": pct == 100}
 
 
@@ -1146,6 +1152,31 @@ def _days_between(ts):
         return 9999.0
 
 
+def _pipe_lines(lines):
+    """把步骤输入明细整理为逐行可读文本（前端按 pre-wrap 展示）。"""
+    return "\n".join("· " + str(x) for x in lines if x is not None and str(x) != "")
+
+
+def _pipe_samples(rows, limit=8):
+    """步骤输出里的样例条目，控制条数避免 campaign.result 过大。"""
+    return [{"title": str(t)[:140], "detail": str(d)[:260]} for t, d in (rows or [])[:limit]]
+
+
+def _pipeline_industry(profile: dict, products: list) -> tuple:
+    """确定获客检索锚点：优先基础信息行业关键词，兼容旧租户从产品库派生；两者皆无则明确拦截，绝不猜测。"""
+    industry = str((profile or {}).get("industry") or "").strip()
+    if industry:
+        return industry, False
+    derived = " / ".join(
+        str(p.get("category") or p.get("name") or "").strip()
+        for p in (products or []) if (p.get("category") or p.get("name"))
+    )[:200]
+    if derived:
+        return derived, True
+    raise HTTPException(400, "请先在「基础信息」填写「行业 / 品类关键词（英文）」，"
+                             "或在「产品库」添加至少一个产品后再运行获客流水线（系统不会猜测检索词）")
+
+
 def _execute_pipeline(payload: CampaignIn, cid: int):
     """执行五步流水线；运行状态与最终结果持久化，失败不伪装成成功。"""
     llm = services.get_llm()
@@ -1155,6 +1186,7 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
     profile = json.loads(conn.execute("SELECT data FROM profile WHERE id=1").fetchone()["data"])
     products = db.rows_to_dicts(conn.execute("SELECT name,description,category FROM products").fetchall())
     conn.close()
+    industry, industry_derived = _pipeline_industry(profile, products)
     profile["_products"] = products
     _brand = (profile.get("company") or "我司").strip()
 
@@ -1174,7 +1206,7 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
     _icp_system = ("你是 B2B 获客专家，输出简洁的 ICP 画像，只基于给定资料。"
                    "画像包含：目标买家类型（进口商 / 分销商 / 品牌商 / 零售商等）、典型采购场景与用途、"
                    "英文搜索关键词 4-6 个、应排除的客户类型。")
-    prompt = (f"我方企业：{_brand}。行业/品类：{(profile.get('industry') or '').strip() or '未填写'}。"
+    prompt = (f"我方企业：{_brand}。行业/品类：{industry}。"
               f"公司简介：{profile.get('intro') or '未填写'}。"
               f"种子客户：{seeds or '未设置'}。目标市场：{market or '未设置'}。"
               f"商业模式：{profile.get('business_model') or '未填写'}。"
@@ -1212,11 +1244,22 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
             _c.close()
         except Exception as e:
             log.warning(f"保存 ICP 缓存失败（不影响本次结果）：{e}")
-    industry = (profile.get("industry") or "").strip()
-    if not industry and products:
-        industry = " / ".join(str(p.get("category") or p.get("name") or "").strip() for p in products if p.get("category") or p.get("name"))[:200]
     icp = {"industry": industry, "region": market or "", "size": (profile.get("company_size") or "").strip(), "text": icp_text}
+    step1_input = _pipe_lines([
+        "输入来源：基础信息 + 产品库 + 流水线配置",
+        f"我方企业：{_brand}",
+        f"行业/品类：{industry}" + ("（未填行业关键词，本次由产品库派生检索锚点，建议补填）" if industry_derived else ""),
+        f"目标市场：{market or '未设置'}",
+        f"公司简介：{(profile.get('intro') or '').strip()[:140] or '未填写'}",
+        f"商业模式：{(profile.get('business_model') or '').strip()[:120] or '未填写'}",
+        f"资质认证：{(profile.get('certifications') or '').strip()[:120] or '未填写'}",
+        f"工厂/供应能力：{(profile.get('factory') or '').strip()[:120] or '未填写'}",
+        f"产品库：{len(products)} 个" + (f"（{'；'.join(product_lines[:3])}{'…' if len(product_lines) > 3 else ''}）" if product_lines else ""),
+        f"种子客户：{len(seeds)} 个" + (f"（{'；'.join(str(s)[:60] for s in seeds[:3])}）" if seeds else ""),
+        "画像生成：沿用缓存（未重复调用大模型 / 未扣减 AI 次数）" if icp_cached else "画像生成：实时调用大模型（自动回退本地规则）",
+    ])
     steps_out.append({"step": 1, "title": "拆客户画像",
+                      "input": step1_input,
                       "output": icp_text + ("\n\n（企业资料未变化，沿用已缓存画像，未重复调用大模型 / 未扣减 AI 次数）" if icp_cached else ""),
                       "chips": [f"企业：{_brand}", f"市场：{market or '未设置'}",
                                 f"产品：{len(products)} 个", f"种子客户：{len(seeds)} 个"] + (["画像缓存复用"] if icp_cached else [])})
@@ -1615,11 +1658,29 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
         hunter_text += f"；{hunter_recent_skipped} 家 30 天内已查过 Hunter 且仍无可用邮箱，跳过重复调用"
     if email_dups:
         hunter_text += f"；{email_dups} 家邮箱已归属线索库其他客户（不同官网），按同邮箱去重跳过"
-    steps_out.append({"step": 2, "title": "自动获客与邮箱核验",
-                      "output": f"{source_text}；去重后 {len(unique)} 家进入初筛。{hunter_text}。"
+    step2_input = _pipe_lines([
+        "输入来源：第 1 步 ICP 画像 + 流水线配置",
+        f"启用来源：{' / '.join(selected_sources) or '未启用'}；每轮上限 {pcfg['limit']} 家",
+        f"ICP 行业：{industry or '未填写'}；目标市场：{market or '未设置'}",
+        f"线索库已有域名：{len(existing_by_web)} 家；历史已发现域名：{len(seen_domains)} 家（均已排除重复推荐）",
+        f"近 30 天已确认无邮箱 / 已排除跳过：{len(recent_seen_skip)} 家",
+        f"邮箱补全：Hunter {'开启' if pcfg['hunter_enrich'] else '关闭'} / Snov.io {'开启' if pcfg.get('snov_enrich', True) else '关闭'} / 官网公开页面兜底",
+        "邮箱规则：只接受数据源提供或官网公开页面可核验邮箱与公开联系方式，绝不预测",
+    ])
+    step2_items = _pipe_samples([
+        (f"{c.get('company') or c['website']}（{c.get('country') or '未标注国家'}）",
+         f"官网 {c['website']} · 匹配分 {c.get('score', 0)} · 邮箱来源 {c.get('email_source') or ('非邮箱公开联系方式' if c.get('channel_only') else '无')}")
+        for c in unique
+    ])
+    step2_output = (f"{source_text}；去重后 {len(unique)} 家进入初筛。{hunter_text}。"
                                 + (f"近 30 天已确认无邮箱 / 已排除的 {seen_skipped} 家直接跳过，未重复抓官网。" if seen_skipped else "")
                                 + (f"另有 {contact_only} 家没有公开邮箱，但有官网公开电话 / WhatsApp / LinkedIn / 联系表单，已作为「非邮箱线索」入库（仅人工触达，不自动发信）。" if contact_only else "")
-                                + (f"{no_email} 家没有任何可核验联系方式，按不预测邮箱规则跳过。" if no_email else "只认数据源提供或官网公开页面抓取的真实邮箱与公开联系方式。"),
+                                + (f"{no_email} 家没有任何可核验联系方式，按不预测邮箱规则跳过。" if no_email else "只认数据源提供或官网公开页面抓取的真实邮箱与公开联系方式。")
+                                + (f"\n进入初筛的候选样例（共 {len(unique)} 家，展示前 {len(step2_items)} 家）：" if step2_items else ""))
+    steps_out.append({"step": 2, "title": "自动获客与邮箱核验",
+                      "input": step2_input,
+                      "output": step2_output,
+                      "items": step2_items,
                       "chips": [x["source"] + " " + str(x["count"]) for x in source_results] + [f"Hunter +{hunter_saved}"] +
                                ([f"Snov.io +{snov_saved}"] if pcfg.get("snov_enrich", True) else []) +
                                ([f"复用 {hunter_reused}"] if hunter_reused else []) +
@@ -1647,6 +1708,8 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
         if any(k and k in c["industry"] for k in excl):
             continue
         kept.append(c)
+    _kept_ids = {id(c) for c in kept}
+    excluded_list = [c for c in unique if id(c) not in _kept_ids]
     # 记录本轮发现过的域名与结果：下轮 AI 搜索排除它们，未收录的（无邮箱/已排除/邮箱重复）30 天内不重复处理
     try:
         kept_webs = {_norm_website(c["website"]) for c in kept}
@@ -1677,8 +1740,24 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
         sc.close()
     except Exception as e:
         log.warning(f"记录已发现域名失败（不影响本次结果）：{e}")
+    step3_input = _pipe_lines([
+        "输入来源：第 2 步去重并补全联系方式后的候选 + 流水线配置",
+        f"待初筛候选：{len(unique)} 家",
+        f"行业排除关键词：{'、'.join(excl) if excl else '未设置'}",
+        "判定字段：数据源行业字段（industry）与候选状态（status=excluded）",
+        "边界说明：本步只执行可审计的规则过滤，不逐站访问官网、不做语义真实性判断",
+    ])
+    step3_items = _pipe_samples([
+        (f"{c.get('company') or c['website']}",
+         f"官网 {c['website']} · 行业 {c.get('industry') or '未标注'}" +
+         (f" · 命中排除词「{next((k for k in excl if k and k in c.get('industry', '')), '已排除')}」" if any(k and k in c.get("industry", "") for k in excl) else " · 数据源标记为已排除"))
+        for c in excluded_list
+    ])
     steps_out.append({"step": 3, "title": "行业排除规则初筛",
-                      "output": f"按行业排除词过滤：{len(unique)} → 保留 {len(kept)} 家。本步不逐站审阅，只使用数据源行业字段；保留客户均有可追溯的真实邮箱（数据源提供或官网公开抓取，不预测邮箱）或官网公开联系方式（非邮箱线索不自动发信）。",
+                      "input": step3_input,
+                      "output": f"按行业排除词过滤：{len(unique)} → 保留 {len(kept)} 家（排除 {len(excluded_list)} 家）。本步不逐站审阅，只使用数据源行业字段；保留客户均有可追溯的真实邮箱（数据源提供或官网公开抓取，不预测邮箱）或官网公开联系方式（非邮箱线索不自动发信）。"
+                                + (f"\n被排除样例（共 {len(excluded_list)} 家，展示前 {len(step3_items)} 家）：" if step3_items else ""),
+                      "items": step3_items,
                       "chips": [f"✓ 保留 {len(kept)} 家", "✓ 真实邮箱（非预测）",
                                 (f"排除词：{'/'.join(excl)}" if excl else "未设置排除词")]})
     _set_campaign_step(cid, 2, 2)
@@ -1729,8 +1808,24 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
                  c.get("contact_form") or "", c.get("channel_source_url") or "", web))
     conn.commit()
     conn.close()
+    step4_input = _pipe_lines([
+        "输入来源：第 3 步初筛保留候选 + 流水线配置",
+        f"待评分候选：{len(kept)} 家",
+        f"强相关阈值：分数 ≥ {strong_score}",
+        f"潜在阈值：{pot_score} ≤ 分数 < {strong_score}；低于 {pot_score} 标为已排除",
+        "分数来源：Apollo 行业匹配分或大模型返回的来源匹配分（仅用于排序和准入，不等同于确认采购需求）",
+        f"落库动作：将 {len(kept)} 家候选写入/更新线索库（已有线索不覆盖人工维护内容）",
+    ])
+    step4_items = _pipe_samples([
+        (f"{c['company']} · {c.get('score', 0)} 分",
+         f"{'强相关' if c['score'] >= strong_score else ('潜在' if c['score'] >= pot_score else '已排除')} · 官网 {c['website']} · 国家 {c.get('country') or '未标注'} · 邮箱来源 {c.get('email_source') or ('非邮箱线索' if c.get('channel_only') else '无')}")
+        for c in sorted(kept, key=lambda x: int(x.get("score") or 0), reverse=True)
+    ])
     steps_out.append({"step": 4, "title": "来源匹配分筛选",
-                      "output": f"按数据源匹配分设置阈值：≥{strong_score} 标为强相关、≥{pot_score} 标为潜在；强相关 {len(strong)} 家 · 潜在 {len(potential)} 家。分数用于排序和准入，不等同于已确认采购需求。",
+                      "input": step4_input,
+                      "output": f"按数据源匹配分设置阈值：≥{strong_score} 标为强相关、≥{pot_score} 标为潜在；强相关 {len(strong)} 家 · 潜在 {len(potential)} 家。分数用于排序和准入，不等同于已确认采购需求。"
+                                + (f"\n候选评分样例（共 {len(kept)} 家，展示前 {len(step4_items)} 家）：" if step4_items else ""),
+                      "items": step4_items,
                       "chips": [f"hot {c['company']}" for c in strong[:5]]})
     _set_campaign_step(cid, 3, 2)
 
@@ -1741,6 +1836,7 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
     skipped = 0
     no_mail = 0
     capped = 0
+    generated_items = []
     max_emails = pcfg["max_emails"]
     one_per_lead = pcfg["one_per_lead"]
     use_llm = pcfg["use_llm"] and not isinstance(llm, services.MockLLM)
@@ -1769,6 +1865,7 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
         conn.execute(
             "INSERT INTO emails(lead_id,campaign_id,subject,versions,approved,sent,created_at) VALUES(?,?,?,?,0,0,?)",
             (lead_id, cid, subject, json.dumps(versions, ensure_ascii=False), db.now()))
+        generated_items.append((c.get("company") or c["website"], f"主题：{subject} · 撰写：{'AI 大模型' if _used_ai else '本地写手'} · 语言 {body_lang}"))
         generated += 1
     conn.commit()
     conn.close()
@@ -1781,11 +1878,25 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
         out_txt += f"另有 {no_mail} 家只有非邮箱联系方式，不自动写信（已进入线索库供人工触达）。"
     if not pcfg["use_llm"]:
         out_txt += "（本轮配置为不使用大模型，全部由本地写手撰写）"
+    step5_input = _pipe_lines([
+        "输入来源：第 4 步强相关客户 + 基础信息 / 产品库 + 流水线配置",
+        f"强相关客户：{len(strong)} 家（仅给有真实邮箱的客户写信）",
+        f"撰写方式：{'大模型优先，未通过质检 / 额度不足时回退本地写手' if use_llm else '本地写手（配置已关闭大模型）'}",
+        f"一户一信：{'开启（已有开发信跳过）' if one_per_lead else '关闭（允许重复生成）'}",
+        f"本轮写信上限：{max_emails or '不限'} 封",
+        f"开发信语言：{'按客户所在国家自动适配' if pcfg.get('outreach_language') == 'auto' else '统一英文'}",
+        f"词数范围：{pcfg['min_words']}–{pcfg['max_words']} 词",
+        f"主推产品：{'；'.join(str(p.get('name') or '').strip() for p in products[:3] if p.get('name')) or '未录入产品库'}",
+        "固定规则：首封不谈报价，结尾只问一个需求问题，发送前需人工审核",
+    ])
+    step5_items = _pipe_samples(generated_items)
     step5_chips = [f"hot {generated} 封待审核"]
     step5_chips.append("✓ 一户一信不重复" if one_per_lead else "✓ 允许重复生成")
     step5_chips += ["✓ 一户一信 · 基于我方资料", "✓ 首封不谈报价"]
     steps_out.append({"step": 5, "title": "生成个性化开发信",
-                      "output": out_txt,
+                      "input": step5_input,
+                      "output": out_txt + (f"\n已生成样例（共 {generated} 封，展示前 {len(step5_items)} 封）：" if step5_items else ""),
+                      "items": step5_items,
                       "chips": step5_chips})
     _set_campaign_step(cid, 4, 2)
 
@@ -1802,6 +1913,12 @@ def _execute_pipeline(payload: CampaignIn, cid: int):
 @app.post("/api/pipeline/run")
 def run_pipeline(payload: CampaignIn = CampaignIn()):
     """同一租户同时只允许一条获客任务；保存真实结果，异常明确返回失败。"""
+    # 前置校验检索锚点：资料不足直接 400 引导，不生成空失败任务、不扣 AI 额度
+    _c = db.connect()
+    _p = json.loads(_c.execute("SELECT data FROM profile WHERE id=1").fetchone()["data"])
+    _prods = db.rows_to_dicts(_c.execute("SELECT name,description,category FROM products").fetchall())
+    _c.close()
+    _pipeline_industry(_p, _prods)
     cid = _new_campaign(payload.name)
     try:
         result = _execute_pipeline(payload, cid)

@@ -745,14 +745,10 @@ class RealApollo(BaseApollo):
             raise RuntimeError("Apollo 企业 API 未配置有效 Key，无法执行真实检索；请先在「邮箱搜索来源」配置并验证 Key")
         body = {"page": max(1, int(page or 1)), "per_page": max(1, min(100, int(limit or 50)))}
         keyword = apollo_search_keyword((icp or {}).get("industry") or "")
-        if keyword:
-            body["q_organization_keyword_tags"] = keyword[:120]
-        else:
-            # 没有行业画像时不能用空关键词拉全库；种子客户/企业简介至少提供一个检索锚点
-            anchor = str((icp or {}).get("text") or "").strip()
-            if not anchor:
-                raise ValueError("请先在「基础信息」填写行业、产品或种子客户，再运行 Apollo 获客")
-            body["q_organization_keyword_tags"] = anchor[:120]
+        if not keyword:
+            # 绝不用整段 ICP 文本当检索词：那不是行业关键词，会拉回无关公司。
+            raise ValueError("缺少行业/品类关键词：请先在「基础信息」填写「行业 / 品类关键词（英文）」，或在「产品库」添加产品后再运行 Apollo 获客")
+        body["q_organization_keyword_tags"] = keyword[:120]
         locations = apollo_region_locations((icp or {}).get("region") or "")
         if locations:
             body["organization_locations"] = locations

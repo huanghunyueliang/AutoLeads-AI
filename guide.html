@@ -436,7 +436,7 @@ details.faq .faq-body p:last-child{margin-bottom:0}
       <div class="ch-head"><div class="ch-num">4</div><div><h2>企业上手五步（新客户必读）</h2><p>刚开通的企业拿到企业代码与初始账号后，按这个顺序做，约 15 分钟即可跑通第一轮获客。</p></div></div>
       <div class="steps">
         <div class="step"><b class="t">第一步：登录并改密</b><p>用平台方单独提供的<b>企业代码 + 初始账号 + 初始密码</b>登录，按页面提示设置自己的用户名与新密码。为避免账号被冒用，首次登录必须先完成改密。新密码需至少 8 位且同时含字母与数字。</p></div>
-        <div class="step"><b class="t">第二步：填写「基础信息」</b><p>左侧 <span class="path">基础设置 → 基础信息</span>：公司名称 / 品牌、官网地址、行业 / 品类关键词（英文，用于 Apollo 与 AI 找客户检索）、公司简介、目标市场、商业模式、资质认证、工厂实力；联系人姓名、职位、邮箱、WhatsApp、邮件签名档。填完点右上角 <span class="ui pri">保存基础信息</span>。<br><span class="mini" style="color:var(--muted)">想省时间：在页面顶部「AI 快速填写基础信息」粘贴企业介绍/产品文本或填好官网地址，点 <span class="ui">✨ AI 自动生成</span> 即可读取官网首页及简介/产品/工厂/认证/联系等内页，补全当前表单里为空的字段（含行业关键词与固定格式签名，手删掉的内容也会补回来），并从资料里整理产品草稿填入产品库（保存基础信息时才写入）；没有可补的空白字段时可以勾选「覆盖已有内容」再生成。资料里没有的联系人/邮箱/资质不会编造，留空即可；AI 不可用或生成失败时直接手动填写。这些资料只属于你这家企业，是 AI 找客户、做匹配、写开发信、签名与报价单的事实依据。</span></p></div>
+        <div class="step"><b class="t">第二步：填写「基础信息」</b><p>左侧 <span class="path">基础设置 → 基础信息</span>：公司名称 / 品牌、官网地址、<b>行业 / 品类关键词（英文，必填，决定 Apollo 与 AI 找客户的检索方向）</b>、公司简介、目标市场、商业模式、资质认证、工厂实力；联系人姓名、职位、邮箱、WhatsApp、邮件签名档。填完点右上角 <span class="ui pri">保存基础信息</span>。<br><span class="mini" style="color:var(--muted)">想省时间：在页面顶部「AI 快速填写基础信息」粘贴企业介绍/产品文本或填好官网地址，点 <span class="ui">✨ AI 自动生成</span> 即可读取官网首页及简介/产品/工厂/认证/联系等内页，补全当前表单里为空的字段（含行业关键词与固定格式签名，手删掉的内容也会补回来），并从资料里整理产品草稿填入产品库（保存基础信息时才写入）；没有可补的空白字段时可以勾选「覆盖已有内容」再生成。资料里没有的联系人/邮箱/资质不会编造，留空即可；AI 不可用或生成失败时直接手动填写。这些资料只属于你这家企业，是 AI 找客户、做匹配、写开发信、签名与报价单的事实依据。</span></p></div>
         <div class="step"><b class="t">第三步：录入「产品库」</b><p>同一页下方「产品」区域点 <span class="ui">＋ 添加产品</span>，逐个录入主营产品的英文名称、一句话卖点与品类。流水线靠它做客户匹配，开发信靠它推荐主打产品，报价单靠它带入产品行。</p></div>
         <div class="step"><b class="t">第四步：配置「AI 设置」与「发信设置」</b><p><span class="path">基础设置 → AI 设置</span>：默认使用「自动」通道（平台系统 Key，免填 Key，服务商由平台配置）；也可在服务商中改选「仅平台系统 Key」，或填写自己的 DeepSeek / OpenAI / 通义千问 / 豆包 / Kimi / 智谱等 Key（填写后优先用你的 Key 且不限次数）。WorkBuddy 云 AI 已停用，调用失败只回退本地规则。<br><span class="path">基础设置 → 发信设置</span>：配置发信邮箱（SMTP 或 Microsoft Outlook 授权），点 <span class="ui">发送测试邮件</span> 验证通道可用。</p></div>
         <div class="step"><b class="t">第五步：邀请团队成员（可选）并开始获客</b><p>企业管理员在 <span class="path">基础设置 → 团队账号</span> 添加同事账号（新账号使用默认初始密码，首次登录强制改密）。然后到 <span class="path">获客引擎 → 获客流水线</span> 点 <span class="ui pri">一键运行全部</span>，或在「线索库」录入客户 / 在「客户开发」粘贴目标客户官网，生成并发送第一封开发信。</p></div>
@@ -506,15 +506,15 @@ details.faq .faq-body p:last-child{margin-bottom:0}
       </ul>
 
       <h3 class="sec" id="s5-5">获客流水线（5 步）</h3>
-      <p>左侧 <span class="path">获客引擎 → 获客流水线</span>。点 <span class="ui pri">一键运行全部</span> 自动跑完五步，也可展开每一步单独点 <span class="ui">运行此步</span>，每一步的输出、标签与耗时都会留痕。</p>
+      <p>左侧 <span class="path">获客引擎 → 获客流水线</span>。点 <span class="ui pri">一键运行全部</span> 自动跑完五步，完成后五步默认展开；<b>点击任意步骤的标题栏可展开 / 收起</b>，展开后分区显示该步的<b>真实输入</b>（用到的资料、来源、阈值与规则）、<b>真实输出</b>（结果统计与说明）、明细样例与标签。也可用 <span class="ui">全部展开</span> / <span class="ui">全部收起</span> 快速切换；运行前点击步骤可预览该步的输入与输出构成。</p>
       <div class="flow">
         <div class="fstep"><b>① 画像</b><span>根据基础信息与产品库生成 ICP 客户画像</span></div>
         <div class="fstep"><b>② 搜索</b><span>Apollo / AI 发现公司，Hunter 补充邮箱，官网核验；无邮箱但有公开电话 / WhatsApp / LinkedIn / 表单的收录为非邮箱线索</span></div>
-        <div class="fstep"><b>③ 初筛</b><span>访问官网，按排除词过滤不相关行业</span></div>
+        <div class="fstep"><b>③ 初筛</b><span>按数据源行业字段与排除词过滤（不逐站访问官网）</span></div>
         <div class="fstep"><b>④ 匹配</b><span>按产品相关度打分：强相关 / 潜在 / 已排除</span></div>
         <div class="fstep"><b>⑤ 写信</b><span>为达标客户生成开发信（一户一信）</span></div>
       </div>
-      <div class="tip"><span class="ic">📜</span><div><b>运行记录（卡片「运行记录」）：</b>每次「一键运行全部」的真实结果都会留痕，按时间倒序展示运行状态（已完成 / 运行中 / 失败）、开始时间、耗时、强相关数与开发信数。点某条「展开」可查看五步各自的详细输出与标签；失败记录会显示具体原因（例如全部来源未配置）。运行完成后该列表自动刷新，也可点「刷新记录」手动更新。这里统计的是流水线每次运行的产出；线索库与客户经营的实时数据请到 <span class="path">线索库 / 数据看板</span> 查看。早期历史记录缺少步骤明细时会标注「旧记录无明细数据」，不影响新记录。</div></div>
+      <div class="tip"><span class="ic">📜</span><div><b>运行记录（卡片「运行记录」）：</b>每次「一键运行全部」的真实结果都会留痕，按时间倒序展示运行状态（已完成 / 运行中 / 失败）、开始时间、耗时、强相关数与开发信数。点某条「展开」可查看五步各自的输入、输出、明细样例与标签，每个步骤还可单独点开 / 收起；失败记录会显示具体原因（例如全部来源未配置）。运行完成后该列表自动刷新，也可点「刷新记录」手动更新。这里统计的是流水线每次运行的产出；线索库与客户经营的实时数据请到 <span class="path">线索库 / 数据看板</span> 查看。早期历史记录缺少步骤明细时会标注「旧记录无明细数据」，不影响新记录。</div></div>
       <h4 class="sub">流水线配置（卡片「⚙ 流水线配置」展开后修改）</h4>
       <div class="tbl-wrap"><table>
         <thead><tr><th style="width:200px">配置项</th><th>说明</th></tr></thead>

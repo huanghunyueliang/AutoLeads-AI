@@ -718,7 +718,10 @@ def verify_email(payload: TokenIn):
     row = _find_valid_token(m, token, "verify")
     if not row:
         m.close()
-        raise HTTPException(400, "验证链接无效或已过期，请重新发送验证邮件")
+        hint = ("；请确认邮件链接指向当前运行的实例，再重新发送验证邮件"
+                if os.getenv("AL_RUNTIME", "local") != "cloud"
+                else "，请重新发送验证邮件")
+        raise HTTPException(400, "验证链接无效或已过期" + hint)
     u = m.execute("SELECT * FROM users WHERE id=?", (row["user_id"],)).fetchone()
     if not u:
         m.close()
