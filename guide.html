@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoLeads AI 使用手册 · 新手指南</title>
+<style>
+:root{
+  --primary:#4F46E5; --primary-d:#4338CA; --primary-l:#EEF2FF; --primary-b:#C7D2FE;
+  --ink:#111827; --text:#374151; --muted:#6B7280; --faint:#9CA3AF;
+  --line:#E5E7EB; --soft:#F3F4F6; --bg:#F6F7FB; --card:#FFFFFF;
+  --ok:#059669; --ok-l:#ECFDF5; --warn:#B45309; --warn-l:#FFFBEB; --danger:#B91C1C; --danger-l:#FEF2F2;
+  --radius:14px; --shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.06);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.75;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+a{color:var(--primary);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3,h4{color:var(--ink);margin:0;line-height:1.35}
+p{margin:0 0 10px}
+ul,ol{margin:6px 0 12px;padding-left:22px}
+li{margin:4px 0}
+code{background:#F1F5F9;border:1px solid #E2E8F0;border-radius:6px;padding:1px 6px;font-size:.9em;color:#334155;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;font-size:12px;font-family:inherit;color:var(--ink)}
+
+/* ---------- Hero ---------- */
+.hero{background:radial-gradient(1100px 480px at 12% -10%,rgba(34,211,238,.3),transparent 60%),radial-gradient(800px 420px at 92% 0%,rgba(139,92,246,.32),transparent 55%),radial-gradient(700px 420px at 50% 110%,rgba(45,212,191,.12),transparent 62%),linear-gradient(135deg,#06101E 0%,#0A1730 55%,#100D26 100%);color:#fff;padding:54px 24px 46px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1px);background-size:24px 24px;mask-image:linear-gradient(to bottom,rgba(0,0,0,.7),transparent);pointer-events:none}
+.hero-in{max-width:1160px;margin:0 auto;position:relative;z-index:1}
+.h-brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+.h-logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(145deg,#22D3EE,#6366F1,#8B5CF6);display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.24);box-shadow:0 12px 30px rgba(34,211,238,.24),inset 0 1px 0 rgba(255,255,255,.35)}
+.h-logo svg{width:22px;height:22px}
+.h-brand b{font-size:17px;letter-spacing:.2px;color:#fff}
+.h-brand small{display:block;font-size:11.5px;color:#94A3B8;letter-spacing:.4px;margin-top:1px}
+.h-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(99,102,241,.18);border:1px solid rgba(129,140,248,.38);color:#C7D2FE;border-radius:999px;padding:5px 14px;font-size:12px;font-weight:600;letter-spacing:.3px}
+.h-badge i{width:6px;height:6px;border-radius:50%;background:#818CF8;box-shadow:0 0 0 4px rgba(129,140,248,.2);font-style:normal}
+.hero h1{color:#fff;font-size:clamp(28px,4.2vw,42px);font-weight:800;letter-spacing:-.6px;margin:16px 0 12px}
+.hero h1 span{background:linear-gradient(90deg,#67E8F9,#C4B5FD);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{color:#CBD5E1;font-size:15.5px;max-width:720px;margin:0 0 24px}
+.h-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:26px}
+.btn{display:inline-flex;align-items:center;gap:7px;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;border:1px solid transparent;transition:.15s;text-decoration:none!important}
+.btn-primary{background:linear-gradient(135deg,#6366F1,#4F46E5);color:#fff!important;box-shadow:0 8px 20px rgba(79,70,229,.35)}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(79,70,229,.45)}
+.btn-ghost{background:rgba(255,255,255,.08);color:#E2E8F0!important;border-color:rgba(255,255,255,.18)}
+.btn-ghost:hover{background:rgba(255,255,255,.14)}
+.h-meta{display:flex;flex-wrap:wrap;gap:8px}
+.h-meta span{font-size:12px;color:#C7D5E6;background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:5px 12px}
+
+/* ---------- Layout ---------- */
+.wrap{max-width:1160px;margin:0 auto;padding:34px 24px 80px;display:grid;grid-template-columns:236px minmax(0,1fr);gap:34px;align-items:start}
+.toc{position:sticky;top:22px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 12px;box-shadow:var(--shadow);max-height:calc(100vh - 44px);overflow:auto}
+.toc h4{font-size:11px;letter-spacing:1.4px;color:var(--faint);font-weight:700;padding:0 10px 8px;text-transform:uppercase}
+.toc a{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:8px;color:var(--text);font-size:13px;line-height:1.4;text-decoration:none;margin-bottom:1px}
+.toc a b{flex:none;width:20px;height:20px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.toc a:hover{background:var(--soft);color:var(--ink)}
+.toc a.on{background:var(--primary-l);color:var(--primary-d);font-weight:600}
+.toc a.on b{background:var(--primary);color:#fff}
+.toc .toc-sub{padding-left:39px;font-size:12px;color:var(--muted);padding-top:4px;padding-bottom:4px}
+.toc .toc-sub:hover{background:transparent;color:var(--primary)}
+.toc-sep{height:1px;background:var(--line);margin:10px 6px}
+
+.m-toc{display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px;box-shadow:var(--shadow)}
+.m-toc summary{font-weight:700;color:var(--ink);cursor:pointer;font-size:14px}
+.m-toc .m-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.m-toc .m-links a{font-size:12.5px;background:var(--soft);border-radius:999px;padding:5px 12px;color:var(--text);text-decoration:none}
+
+main{min-width:0}
+.chapter{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:30px 32px 28px;margin-bottom:22px;box-shadow:var(--shadow);scroll-margin-top:18px}
+.ch-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px dashed var(--line)}
+.ch-num{flex:none;width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#6366F1,#4F46E5);color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(79,70,229,.28)}
+.ch-head h2{font-size:21px;font-weight:800;letter-spacing:-.3px}
+.ch-head p{font-size:13px;color:var(--muted);margin:3px 0 0}
+h3.sec{font-size:16.5px;font-weight:700;margin:24px 0 10px;display:flex;align-items:center;gap:8px;scroll-margin-top:18px}
+h3.sec::before{content:"";width:4px;height:16px;border-radius:2px;background:var(--primary);flex:none}
+h4.sub{font-size:14px;font-weight:700;color:var(--ink);margin:16px 0 6px}
+.lead{color:var(--muted)}
+
+/* ---------- UI tokens ---------- */
+.ui{display:inline-block;background:#fff;border:1px solid #D1D5DB;border-bottom-width:2px;border-radius:7px;padding:0 8px;font-size:12.5px;font-weight:600;color:var(--ink);line-height:1.75;white-space:nowrap;vertical-align:baseline}
+.ui.pri{background:var(--primary-l);border-color:var(--primary-b);color:var(--primary-d)}
+.path{font-weight:600;color:var(--primary-d)}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.c-blue{background:var(--primary-l);color:var(--primary-d)}
+.c-green{background:var(--ok-l);color:var(--ok)}
+.c-amber{background:var(--warn-l);color:var(--warn)}
+.c-gray{background:var(--soft);color:var(--muted)}
+.c-red{background:var(--danger-l);color:var(--danger)}
+
+/* ---------- Boxes ---------- */
+.tip,.warn,.danger,.note{border-radius:12px;padding:13px 16px;font-size:13.5px;line-height:1.75;margin:14px 0;display:flex;gap:10px;align-items:flex-start}
+.tip{background:var(--ok-l);border:1px solid #A7F3D0;color:#065F46}
+.warn{background:var(--warn-l);border:1px solid #FDE68A;color:#92400E}
+.danger{background:var(--danger-l);border:1px solid #FECACA;color:#991B1B}
+.note{background:#F8FAFC;border:1px solid var(--line);color:#475569}
+.tip .ic,.warn .ic,.danger .ic,.note .ic{flex:none;font-size:15px;line-height:1.6}
+.tip b,.warn b,.danger b{color:inherit}
+
+/* ---------- Cards & grids ---------- */
+.grid{display:grid;gap:14px;margin:14px 0}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tile{border:1px solid var(--line);border-radius:13px;padding:16px 16px 14px;background:#fff}
+.tile .no{width:26px;height:26px;border-radius:8px;background:var(--primary-l);color:var(--primary-d);font-weight:800;font-size:12.5px;display:flex;align-items:center;justify-content:center;margin-bottom:9px}
+.tile b{display:block;color:var(--ink);font-size:14px;margin-bottom:4px}
+.tile p{font-size:12.5px;color:var(--muted);margin:0;line-height:1.7}
+.role-card{border:1px solid var(--line);border-radius:13px;padding:18px;position:relative;overflow:hidden}
+.role-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--primary)}
+.role-card.r2::before{background:#0EA5E9}
+.role-card.r3::before{background:#10B981}
+.role-card h4{margin:0 0 4px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.role-card p{font-size:13px;color:var(--muted);margin:0 0 8px}
+.role-card ul{margin:0;padding-left:18px;font-size:13px}
+
+/* ---------- Steps ---------- */
+.steps{counter-reset:st;margin:14px 0}
+.step{position:relative;padding:0 0 18px 46px;border-left:2px solid #E0E7FF;margin-left:14px}
+.step:last-child{border-left-color:transparent;padding-bottom:2px}
+.step::before{counter-increment:st;content:counter(st);position:absolute;left:-15px;top:-1px;width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid var(--primary);color:var(--primary-d);font-weight:800;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+.step b.t{display:block;color:var(--ink);font-size:14.5px;margin-bottom:3px}
+.step p{font-size:13.5px;color:var(--text);margin:0 0 4px}
+.step p:last-child{margin-bottom:0}
+
+/* ---------- Tables ---------- */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin:14px 0}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:13.5px}
+th{background:#F8FAFC;text-align:left;padding:11px 14px;font-size:12.5px;color:var(--muted);font-weight:700;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid #F1F5F9;vertical-align:top}
+tr:last-child td{border-bottom:0}
+td b{color:var(--ink)}
+
+/* ---------- FAQ ---------- */
+details.faq{border:1px solid var(--line);border-radius:12px;padding:0;margin:10px 0;background:#fff;overflow:hidden}
+details.faq summary{list-style:none;cursor:pointer;padding:13px 16px;font-weight:600;color:var(--ink);font-size:14px;display:flex;align-items:flex-start;gap:10px}
+details.faq summary::-webkit-details-marker{display:none}
+details.faq summary::before{content:"Q";flex:none;width:22px;height:22px;border-radius:6px;background:var(--primary-l);color:var(--primary-d);font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:2px}
+details.faq[open] summary{border-bottom:1px solid #F1F5F9}
+details.faq .faq-body{padding:12px 16px 14px 48px;font-size:13.5px;color:var(--text)}
+details.faq .faq-body p:last-child{margin-bottom:0}
+
+/* ---------- Flow ---------- */
+.flow{display:flex;align-items:stretch;gap:0;margin:16px 0;flex-wrap:wrap}
+.flow .fstep{flex:1 1 150px;background:#F8FAFC;border:1px solid var(--line);border-radius:12px;padding:13px 14px;position:relative;margin:0 12px 10px 0}
+.flow .fstep:not(:last-child)::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--primary);font-weight:800;font-size:14px;z-index:2}
+.flow .fstep b{display:block;font-size:12.5px;color:var(--primary-d);margin-bottom:2px}
+.flow .fstep span{font-size:12px;color:var(--muted);line-height:1.6;display:block}
+
+/* ---------- Footer ---------- */
+.g-foot{max-width:1160px;margin:0 auto;padding:0 24px 50px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;color:var(--faint);font-size:12px}
+.g-foot .fl{display:flex;gap:14px;flex-wrap:wrap}
+.g-foot a{color:var(--muted)}
+.to-top{position:fixed;right:20px;bottom:22px;width:42px;height:42px;border-radius:12px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 22px rgba(16,24,40,.14);display:flex;align-items:center;justify-content:center;color:var(--primary);font-size:18px;text-decoration:none!important;z-index:20}
+.to-top:hover{background:var(--primary-l)}
+
+@media(max-width:1020px){
+  .wrap{grid-template-columns:1fr;gap:0;padding-top:22px}
+  .toc{display:none}
+  .m-toc{display:block}
+}
+@media(max-width:760px){
+  body{font-size:14.5px}
+  .hero{padding:36px 18px 32px}
+  .wrap{padding:18px 14px 60px}
+  .chapter{padding:22px 18px 20px;border-radius:15px}
+  .ch-head h2{font-size:19px}
+  .g2,.g3,.g4{grid-template-columns:1fr}
+  .flow .fstep{flex:1 1 100%;margin-right:0}
+  .flow .fstep:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-19px;transform:translateX(-50%)}
+  .flow{gap:10px}
+  details.faq .faq-body{padding-left:16px}
+  .h-actions .btn{flex:1 1 auto;justify-content:center}
+  .ui{white-space:normal;max-width:100%;line-height:1.5;overflow-wrap:break-word}
+}
+@media print{
+  body{background:#fff}
+  .hero{background:#111827!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:26px 20px}
+  .wrap{display:block;padding:16px}
+  .toc,.m-toc,.to-top,.h-actions,.g-foot{display:none!important}
+  .chapter{box-shadow:none;break-inside:avoid;page-break-inside:avoid;border-color:#D1D5DB}
+  a{color:inherit;text-decoration:none}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-in">
+    <div class="h-brand">
+      <div class="h-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+      <div><b>AutoLeads AI</b><small>AI 驱动的多租户智能获客平台 · SaaS</small></div>
+    </div>
+    <span class="h-badge"><i></i>使用手册 · 新手指南</span>
+    <h1>从登录到第一封开发信<br><span>一份手册看懂整套系统</span></h1>
+    <p class="lead">AutoLeads AI 用一套线上系统服务多家企业：每家企业有独立的企业代码、账号、业务数据库与配置。本手册面向平台管理员、企业管理员与团队成员，按「登录 → 配置 → 获客 → 转化 → 管理」的顺序说明每一步怎么做。</p>
+    <div class="h-actions">
+      <a class="btn btn-primary" href="/" data-home>← 返回登录页</a>
+      <a class="btn btn-ghost" href="/" data-home>进入工作台</a>
+    </div>
+    <div class="h-meta">
+      <span>适用版本：多租户 SaaS 版</span>
+      <span>更新日期：2026-12-21</span>
+      <span>本手册不含任何账号、密码或密钥</span>
+      <span>在线手册地址：<code style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16);color:#E2E8F0">/guide</code></span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <aside class="toc" id="toc">
+    <h4>手册目录</h4>
+    <a href="#s1" data-toc><b>1</b>认识系统与角色</a>
+    <a href="#s2" data-toc><b>2</b>登录与账号安全</a>
+    <a class="toc-sub" href="#s2-0">账号从哪里来</a>
+    <a class="toc-sub" href="#s2-1">登录步骤</a>
+    <a class="toc-sub" href="#s2-2">首次登录强制改密</a>
+    <a class="toc-sub" href="#s2-3">修改账号资料 / 密码 / 忘记密码</a>
+    <a href="#s3" data-toc><b>3</b>平台控制台（超管）</a>
+    <a class="toc-sub" href="#s3-0">进入企业代管</a>
+    <a class="toc-sub" href="#s3-1">开通新企业</a>
+    <a class="toc-sub" href="#s3-2">编辑、配额与停用</a>
+    <a href="#s4" data-toc><b>4</b>企业上手五步</a>
+    <a href="#s5" data-toc><b>5</b>功能模块详解</a>
+    <a class="toc-sub" href="#s5-1">基础信息 / 独立站</a>
+    <a class="toc-sub" href="#s5-2">AI 设置与双轨</a>
+    <a class="toc-sub" href="#s5-3">发信设置</a>
+    <a class="toc-sub" href="#s5-4">团队账号</a>
+    <a class="toc-sub" href="#s5-5">获客流水线</a>
+    <a class="toc-sub" href="#s5-6">线索库</a>
+    <a class="toc-sub" href="#s5-6b">客户管理</a>
+    <a class="toc-sub" href="#s5-7">客户开发</a>
+    <a class="toc-sub" href="#s5-8">开发信 / 回复 / 订单</a>
+    <a class="toc-sub" href="#s5-9">私域运营 / 数据看板</a>
+    <a href="#s6" data-toc><b>6</b>线索与邮箱规则</a>
+    <a href="#s7" data-toc><b>7</b>数据隔离与安全</a>
+    <a href="#s8" data-toc><b>8</b>常见问题 FAQ</a>
+    <a href="#s9" data-toc><b>9</b>快捷入口</a>
+    <div class="toc-sep"></div>
+    <a href="/" data-home style="color:var(--primary);font-weight:600"><b style="background:var(--primary);color:#fff">↩</b>返回登录页</a>
+  </aside>
+
+  <main>
+    <details class="m-toc">
+      <summary>📑 打开手册目录</summary>
+      <div class="m-links">
+        <a href="#s1">1 认识系统</a><a href="#s2">2 登录与安全</a><a href="#s3">3 平台控制台</a>
+        <a href="#s4">4 上手五步</a><a href="#s5">5 功能详解</a><a href="#s6">6 邮箱规则</a>
+        <a href="#s7">7 数据与安全</a><a href="#s8">8 常见问题</a><a href="#s9">9 快捷入口</a>
+      </div>
+    </details>
+
+    <!-- ============ 1 ============ -->
+    <section class="chapter" id="s1">
+      <div class="ch-head"><div class="ch-num">1</div><div><h2>认识系统与角色</h2><p>先弄清「谁在用、各自能做什么」，后面的操作就不会迷路。</p></div></div>
+      <p>AutoLeads AI 是一套 <b>多租户 SaaS 获客系统</b>：一套线上系统同时服务多家企业，每家企业（租户）有独立的企业代码、账号体系、业务数据库、官网 / 产品 / 发信邮箱 / AI 配置与客户群体。企业之间数据物理隔离，互相看不到。</p>
+
+      <div class="note"><span class="ic">🧭</span><div><b>怎么读这份手册？</b>按你的角色或目的选一条路线即可，不必从头读到尾：
+        <ul style="margin:8px 0 0;padding-left:18px">
+          <li><b>我是平台管理员：</b>第 2 章 → 第 3 章（开通企业、配额、停用、代管）。</li>
+          <li><b>我是企业管理员 / 成员：</b>第 2 章 → 第 4 章（上手五步）→ 第 5 章（按页面查功能）。</li>
+          <li><b>我要了解邮箱从哪来：</b>直接看第 6 章（不预测邮箱规则）。</li>
+          <li><b>我遇到报错 / 卡住了：</b>直接看第 8 章 FAQ；权限或数据隔离问题看第 7 章。</li>
+        </ul>
+      </div></div>
+
+      <div class="grid g4">
+        <div class="tile"><div class="no">①</div><b>填资料</b><p>公司背景、产品库、官网 —— 这些是 AI 写开发信、做匹配与生成报价单的唯一事实来源。</p></div>
+        <div class="tile"><div class="no">②</div><b>找客户</b><p>五步获客流水线：画像 → 搜索 → 初筛 → 匹配 → 写信，也能从线索库手动添加或粘贴官网批量抓取。</p></div>
+        <div class="tile"><div class="no">③</div><b>发开发信</b><p>按企业资料生成图文开发信，人工审核后从企业自己的邮箱发出；只发给有真实邮箱的客户。</p></div>
+        <div class="tile"><div class="no">④</div><b>跟进转化</b><p>AI 成单驾驶舱给出每个商机的下一步：意向识别 → 回复直发 → 报价单草稿 → 到期自动跟进 → 成交与数据看板。可开启「AI 自动接待」：安全回复自动发出，需决策的回复自动转人工，人工随时可接管 / 交还 AI。</p></div>
+      </div>
+
+      <h3 class="sec">三类角色与权限边界</h3>
+      <div class="grid g3">
+        <div class="role-card">
+          <h4>平台超管 <span class="chip c-red">平台超级管理员</span></h4>
+          <p>平台运营方，拥有全平台的企业管理入口。</p>
+          <ul>
+            <li>登录时<b>企业代码留空</b></li>
+            <li>只能进入「平台控制台」：查看全平台汇总、开通 / 编辑 / 停用 / 启用企业、重置企业管理员密码、直接授权 / 生成备用授权码与分配 AI 次数、发送改密链接与续费提醒、归档注销企业</li>
+            <li>「系统设置」：登录页公告、企业自助注册开关、新注册 / 新开通企业的默认套餐与配额</li>
+            <li>默认停留在平台控制台；可在租户列表点「进入管理」临时代管任一企业，查看并编辑其客户全部信息（代管会记入审计日志，可随时「返回平台」）</li>
+            <li>平台账号分两级：<b>超级管理员</b>（全部权限）与<b>平台运营 / 客服</b>（可查看全部信息、发送改密链接、续费提醒、强制下线、代管、添加备注、导出报表；<b>不能</b>修改系统设置、企业直接授权 / 配额 / 授权码、平台发信 / 共享模型配置、平台账号，也不能注销企业）</li>
+          </ul>
+        </div>
+        <div class="role-card r2">
+          <h4>企业管理员 <span class="chip c-blue">企业主账号</span></h4>
+          <p>客户企业的主账号，负责配置与团队管理。</p>
+          <ul>
+            <li>本企业内的<b>全部业务功能</b></li>
+            <li>「团队账号」：添加成员、改角色、重置密码、删除账号</li>
+            <li>「发信设置」「AI 设置」与 Outlook 授权</li>
+            <li>可修改自己的用户名与密码</li>
+          </ul>
+        </div>
+        <div class="role-card r3">
+          <h4>普通成员 <span class="chip c-gray">团队成员</span></h4>
+          <p>企业内业务人员，专注获客与跟进。</p>
+          <ul>
+            <li>可用：工作台、基础信息、独立站、流水线、线索库、客户管理、客户开发、开发信、客户回复、AI 成单、报价订单、私域运营、数据看板</li>
+            <li>不可用：团队账号、修改发信设置 / AI 设置 / Outlook 授权（服务端强制拦截）</li>
+            <li>首次登录同样必须修改密码</li>
+          </ul>
+        </div>
+      </div>
+      <h3 class="sec">核心概念速查</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th style="width:130px">概念</th><th>含义</th></tr></thead>
+        <tbody>
+          <tr><td><b>线索</b></td><td>还没产生真实互动的潜在对象，是获客的「素材池」（线索库）。</td></tr>
+          <tr><td><b>正式客户</b></td><td>产生真实互动的关系（收到回复、推进到有意向及以后阶段、或建了报价单），会<b>自动浮现</b>到「客户管理」，与线索共用同一主记录，往来数据不丢。</td></tr>
+          <tr><td><b>相关度</b></td><td>AI 对「这家公司跟你的产品有多匹配」的判断：强相关 / 潜在 / 已排除。</td></tr>
+          <tr><td><b>销售阶段</b></td><td>人工推进到哪一步：新线索 → 已联系 → 已回复 → 有意向 → 报价中 → 成交 / 流失（只前进不后退，成交 / 流失后锁定）。</td></tr>
+          <tr><td><b>温度</b></td><td>AI 根据客户回复判断的意向高低：🔥 高 / ☀ 中 / ❄ 低，与销售阶段互补。</td></tr>
+          <tr><td><b>客户 360° 档案</b></td><td>把单个客户名下的开发信、已发信、客户回复、报价订单、跟进时间线聚合在一处的完整视图。</td></tr>
+          <tr><td><b>负责人 / 标签</b></td><td>负责人用于团队分工；标签用于按业务维度自定义分类（如「重点,欧洲,已验厂」）。</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note"><span class="ic">ℹ️</span><div>权限由<b>服务端</b>强制校验，不只是页面按钮隐藏：普通成员无法使用管理员专属功能；未登录无法访问任何业务功能；仍在使用初始密码时，除修改密码外无法使用其它功能。普通用户不需要关心接口与错误码，按页面提示操作即可。</div></div>
+    </section>
+
+    <!-- ============ 2 ============ -->
+    <section class="chapter" id="s2">
+      <div class="ch-head"><div class="ch-num">2</div><div><h2>登录与账号安全</h2><p>企业客户用「企业代码 + 账号 + 密码」登录；平台管理员留空企业代码。</p></div></div>
+
+      <h3 class="sec" id="s2-0">2.0 账号从哪里来</h3>
+      <div class="note"><span class="ic">ℹ️</span><div>本系统<b>不在公开手册中列出任何账号、企业代码或初始密码</b>。你的<b>企业代码、管理员账号与初始登录凭据</b>由平台方或企业管理员在开通时<b>单独、私下</b>提供给你。首次登录后系统会强制你修改密码（新密码至少 8 位、同时包含字母和数字），请改密后妥善保管，不要写入公开文档或随意转发。</div></div>
+      <div class="warn"><span class="ic">⚠️</span><div>如果你尚未收到登录凭据，请联系平台管理员或本企业管理员获取。<b>公开渠道流传的所谓「通用账号 / 通用密码」一律不要使用，也不要相信。</b></div></div>
+      <p><b>两种开通方式：</b></p>
+      <ul>
+        <li><b>平台开通：</b>由平台方在控制台开通企业，并单独交付企业代码、管理员账号与初始登录凭据。</li>
+        <li><b>企业自助注册：</b>在登录页点 <span class="ui">立即注册（含 10 次 AI 体验）</span>，填写企业名称、工作邮箱与密码（至少 8 位且同时包含字母和数字）后提交。系统会向该邮箱发送验证邮件，<b>打开邮件中的验证链接完成邮箱验证后才能登录</b>；验证通过后可直接用注册邮箱或用户名登录（企业代码可留空）。<b>同一邮箱全平台只能注册一家企业</b>，重复注册会被拒绝；如果没收到验证邮件，可在登录页点 <span class="ui">重新发送验证邮件</span>。</li>
+      </ul>
+
+      <h3 class="sec" id="s2-1">2.1 登录步骤</h3>
+      <div class="steps">
+        <div class="step"><b class="t">打开系统地址</b><p>浏览器访问平台提供的登录地址（建议收藏到书签）。如果管理员发给你的是带 <code>?t=企业代码</code> 的专属链接，打开后企业代码会自动填好。</p></div>
+        <div class="step"><b class="t">填写企业代码</b><p>企业客户填写平台分配的<b>企业代码</b>（例如 <code>acme</code>，由小写字母 / 数字 / 短横线组成），登录页会记住上次填写的企业代码。<b>平台超级管理员请留空</b>。</p></div>
+        <div class="step"><b class="t">填写账号与密码</b><p>输入企业管理员分配的用户名与密码，点击 <span class="ui pri">登 录</span>。可勾选 <span class="ui">30 天内记住我</span> 延长本机登录状态；登录状态默认为 7 天有效。</p></div>
+        <div class="step"><b class="t">首次登录会自动进入改密页</b><p>所有新账号（包括平台超管）首次登录都会被强制要求设置自己的密码，改完才进入系统。详见下一节。</p></div>
+      </div>
+      <div class="tip"><span class="ic">💡</span><div><b>小提示：</b>同一个用户名可以在多家企业下同时存在。如果登录时没有填写企业代码，而该用户名在多家企业下都有，系统会提示「该用户名在多个企业下存在，请填写企业代码后再登录」并自动把光标定位到企业代码栏。若该用户名全平台只有一个企业有，则可以不填企业代码直接登录。</div></div>
+      <div class="warn"><span class="ic">⚠️</span><div><b>连续输错 5 次密码会锁定 5 分钟</b>（同一 IP + 企业代码 + 用户名维度）。同一来源 IP 在 10 分钟内累计登录失败 30 次会被临时限制 10 分钟（即使之后密码正确也会被拦截），请稍后再试或联系企业管理员重置密码。</div></div>
+
+      <h3 class="sec" id="s2-2">2.2 首次登录：强制修改凭据</h3>
+      <p>为保障账号安全，你的初始登录凭据<b>仅用于首次登录</b>。首次登录成功后，页面会停在「设置登录凭据」界面，<b>在改密完成之前无法进入任何功能</b>。初始凭据由管理员单独提供，请勿在公开文档中记录或转发。</p>
+      <ul>
+        <li><b>用户名：</b>可保留原用户名（不改请留空），也可改成自己的名字 —— 3–32 位字母、数字、下划线、点或短横线，同一企业内不能重名。</li>
+        <li><b>当前密码：</b>系统已自动带入刚输入的初始密码，无需手填。</li>
+        <li><b>新密码：</b>至少 8 位，必须同时包含<b>字母和数字</b>，首尾不能有空格，不能与当前密码相同，也不要使用容易被猜到的简单密码。</li>
+        <li>点击 <span class="ui pri">保存并进入</span> 后自动进入工作台（超管进入平台控制台）。改密后其它设备上的旧会话会被自动下线，仅保留当前设备。</li>
+      </ul>
+      <div class="danger"><span class="ic">🔒</span><div><b>重要：</b>如果登录后一直停在改密页或操作时提示「当前仍在使用默认密码，请先修改密码后再使用系统」，说明账号还没有完成首次改密。请完成改密；如已忘记当前密码，请联系本企业管理员在「团队账号」中重置，或平台超管重置企业管理员密码。</div></div>
+
+      <h3 class="sec" id="s2-3">2.3 修改自己的账号资料 / 密码与退出</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th style="width:190px">想做什么</th><th>操作位置</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td><b>修改用户名 / 显示名 / 登录邮箱 / 密码</b></td><td>登录后点击右上角<b>头像 / 用户名</b>打开「账号与安全」弹层（平台控制台右上角同名入口同样打开此弹层）</td><td>弹层内可改<b>新用户名、显示名、登录邮箱、新密码</b>，各留空的项表示<b>不修改</b>（例如只改邮箱、不改密码）。修改任何一项都需先输入<b>当前密码</b>验证身份，再点 <span class="ui pri">保存修改</span>。<b>显示名</b>是他人看到的名称；<b>登录邮箱</b>用于「忘记密码」自助找回与接收改密链接，需通过格式校验，且<b>全平台唯一</b>（不能与任何其它账号的邮箱相同）。改密后其它设备的会话会被踢下线。</td></tr>
+          <tr><td><b>改登录邮箱的影响</b></td><td>同上，在「账号与安全」弹层修改登录邮箱</td><td>改邮箱后<b>新邮箱立即生效</b>：登录请用新邮箱，忘记密码时链接也发到新邮箱。出于安全，<b>改邮箱之前发出的改密 / 验证链接会立即作废</b>，即使链接还没过期也无法使用，请改用新邮箱重新申请。若因邮箱被盗 / 误绑而改邮箱，旧邮箱持有者手里的链接同样失效。</td></tr>
+          <tr><td><b>退出登录</b></td><td>账号弹层中的退出按钮 / 平台控制台右上角 <span class="ui">退出登录</span></td><td>当前设备的登录凭证立即失效。</td></tr>
+          <tr><td><b>忘记密码（自助找回）</b></td><td>登录页 → <span class="ui">忘记密码？</span> → 输入<b>当前绑定的</b>登录邮箱</td><td>系统会向该邮箱发送重置密码链接（60 分钟内有效、仅可使用一次）。打开链接设置新密码后，旧密码与所有已登录设备立即失效，请用新密码重新登录。为保护账号，无论邮箱是否已注册，页面提示都相同。<b>请填当前绑定的邮箱</b>：如果账号改过邮箱，旧邮箱已不再关联本账号，需改用新邮箱申请。</td></tr>
+          <tr><td><b>一直收不到验证 / 改密邮件</b></td><td>登录页 <span class="ui">重新发送验证邮件</span>；或联系平台管理员确认「系统邮件发信设置」已配置</td><td>先检查垃圾邮件箱与邮箱地址是否填写正确；改密链接也可由平台管理员在控制台点 <span class="ui">发送改密链接</span> 重新发送（发送结果可在平台控制台「系统邮件发送记录」中核对）。平台尚未配置系统邮件发信邮箱时，无法向公网发送验证 / 改密邮件。</td></tr>
+          <tr><td><b>成员忘记密码</b></td><td>① 成员本人：登录页 → <span class="ui">忘记密码？</span> → 输入<b>本人已绑定的登录邮箱</b>（需企业管理员先在「团队账号」为其绑定邮箱）；② 或企业管理员 →「团队账号」→ 该成员行的 <span class="ui">重置密码</span></td><td><b>已绑定邮箱的成员可自助找回</b>：系统会向本人邮箱发送重置链接，自行设置新密码。<b>未绑定邮箱的成员</b>无法自助找回，需由企业管理员点 <span class="ui">重置密码</span>：系统生成新的初始登录凭据并私下告知本人，同时强制该账号下线；本人下次登录必须修改密码。绑定 / 修改成员邮箱见「5.4 团队账号」。</td></tr>
+          <tr><td><b>企业管理员忘记密码</b></td><td>登录页「忘记密码？」自助找回；或平台超级管理员 → 平台控制台 → 该企业行的 <span class="ui">发送改密链接</span> / <span class="ui">重置管理员</span></td><td>推荐用「发送改密链接」：向该企业管理员的绑定邮箱发送重置密码链接（链接 60 分钟内有效）。若尚未绑定邮箱，先在「编辑企业」里填写联系邮箱（会自动绑定为管理员邮箱）。使用「重置管理员」则生成新的初始登录凭据，该企业全部会话失效，下次登录必须改密。</td></tr>
+          <tr><td><b>平台超级管理员忘记密码</b></td><td>联系平台部署方 / 运维方恢复</td><td>由平台运维方按安全流程恢复访问；不在公开手册中提供任何本地维护脚本或恢复命令。</td></tr>
+          <tr><td><b>登录设备管理</b></td><td>右上角用户名 →「账号与安全」→「登录设备」</td><td>列出当前账号全部有效登录设备（设备 / 浏览器、登录时间、最近活跃、是否当前设备）；可单独下线某一台设备，或一键「退出其它全部设备」。每个账号最多保留最近 20 个有效会话，超出时自动下线最早登录的会话。</td></tr>
+          <tr><td><b>登录两步验证（2FA）</b></td><td>右上角用户名 →「账号与安全」→「登录两步验证」（仅平台账号可用）</td><td>先验证当前密码，页面展示一次性密钥（可手动录入验证器 App，或复制 otpauth 链接），输入验证器上的 6 位动态码确认开启；开启后<b>一次性展示 8 个备用码</b>，请离线保存。之后每次登录除用户名 / 密码外还需输入动态码或一个未使用的备用码；连续 5 次验证失败会锁定 5 分钟。关闭两步验证需验证当前密码 + 动态码或备用码。开启时输入的动态码不会被重复接受（防重放）。</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ============ 3 ============ -->
+    <section class="chapter" id="s3">
+      <div class="ch-head"><div class="ch-num">3</div><div><h2>平台控制台（平台超级管理员）</h2><p>用平台超级管理员账号 + 空企业代码登录后进入，做企业租户管理与用量核对；也可进入任一企业工作台代管并编辑其客户全部信息。</p></div></div>
+      <p>登录后页面顶部会显示你的身份（<span class="chip c-blue">超级管理员</span> 或 <span class="chip c-gray">平台运营</span>），右上角可 <span class="ui">修改密码</span>、<span class="ui">退出登录</span>。控制台按业务分为 8 个分区，顶部导航栏可一键跳转并高亮当前分区：<b>运营总览 / 企业租户 / 订阅与授权 / 用量与计费 / 邮件与通知 / 安全与审计 / 系统健康度 / 系统设置</b>。</p>
+      <p>采用<b>按需加载</b>：进入控制台只加载总览与租户列表，切到哪个分区才加载该分区的明细；每个区块会明确显示「读取中 / 已更新（时间）/ 加载失败（可一键重试）」，不会一直停在「读取中」。顶部统计卡展示：企业总数、启用中、待验证（自助注册未验证）、企业账号数、线索、已发信、回复、订单、正式订阅 / 体验版 / 临期 / 到期企业、AI 调用（今日）、产品数、<b>新增企业（7 天）</b>、<b>近 7 天活跃企业</b>、<b>安全事件（24h）</b>、<b>平台运营账号</b>等。下方依次为运营总览、企业租户列表、订阅与授权、用量与计费、邮件与通知、安全与审计（平台账号 / 审计日志 / 安全事件）、<b>系统健康度</b>（逐项探针）、系统设置（运营设置 / 平台发信 / 平台共享模型）。</p>
+
+      <h3 class="sec" id="s3-0">3.0 进入企业代管（编辑客户全部信息）</h3>
+      <p>平台超级管理员或平台运营如需查看或修正某家企业的客户资料，可在租户列表该企业行点 <span class="ui pri">进入管理</span>，系统会以该企业管理员身份打开其业务工作台，此时可像企业管理员一样<b>查看并编辑该企业的客户（线索）全部信息</b>、产品、开发信、发信 / AI 设置等。进入后页面顶部会显示 <span class="chip c-red">👑 平台代管中：企业名</span> 标识，右上角点 <span class="ui">返回平台</span> 即可退出代管、回到平台控制台。每次进入 / 退出都会记入平台审计日志，代管仅影响当前会话，不会改动该企业的账号密码。</p>
+
+      <h3 class="sec" id="s3-1">3.1 开通新企业（给新客户开户）</h3>
+      <div class="steps">
+        <div class="step"><b class="t">点击 <span class="ui pri">＋ 开通新企业</span></b><p>弹出开通表单。</p></div>
+        <div class="step"><b class="t">填写企业信息</b><p><b>企业名称</b>（必填，如 Acme Tools GmbH）、<b>企业代码</b>（<b>留空会根据企业名自动生成</b>，如 <code>acme</code>，也可手动改；开通后不可修改）、<b>企业管理员用户名</b>（默认 <code>admin</code>，可按需改）、联系人 / <b>联系邮箱</b> / 备注（选填）。<b>联系邮箱建议填写</b>：它会同时绑定为该企业管理员的邮箱，用于「发送改密链接」与自助找回密码。</p></div>
+        <div class="step"><b class="t">设置套餐与配额</b><p>套餐标识（trial 试用 / standard 标准 / pro 专业，仅作标记）、<b>最大账号数</b>（默认 10，企业内最多可建的账号总数）、<b>每日发信上限</b>（默认 0 = 不限；填 N 表示该企业每天最多发 N 封，超出会被拦截）、<b>AI 次数上限</b>（默认 10 次，0 = 不限）。试用账户有效额度至少覆盖全部 AI 功能（当前 8 项），每项至少可体验一次，用完后可由平台管理端增额；正式订阅账户严格按平台直接授权或管理端分配的周期额度使用，不另加试用保底。</p></div>
+        <div class="step"><b class="t">确认开通并交付凭据</b><p>点 <span class="ui pri">确认开通</span>。系统会为该企业创建独立空数据库，并在绿色凭据框中显示：<b>企业代码、管理员账号、初始密码</b>，以及登录提示。请通过安全渠道把这几项单独发给客户，并提醒首次登录必须改密、改密后及时删除凭据消息。</p></div>
+      </div>
+      <div class="note"><span class="ic">ℹ️</span><div>新企业开通后是<b>空白企业</b>：公司资料、产品库、AI 配置、发信邮箱、线索等都是空的，不会复制任何其它企业的数据。客户登录后按本手册第 4 章「企业上手五步」完成自己的配置即可开始使用。客户也可以在登录页自助注册，完成邮箱验证后自动开通一家空白企业（同样含 10 次 AI 体验）。</div></div>
+
+      <h3 class="sec" id="s3-2">3.2 查看、编辑、停用与重置</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th style="width:150px">列表列 / 操作</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td><b>企业 / 代码</b></td><td>企业名称与企业代码；下方显示套餐、联系人等备注信息，以及来源（<b>平台开通</b> / <b>企业自助注册</b>）。列表支持按<b>关键字</b>（企业名称 / 代码 / 联系人 / 备注 / 管理员账号）与<b>状态</b>（启用 / 停用）、<b>订阅状态</b>（体验版 / 正式订阅 / 临期 / 到期）筛选，列表上方实时提示「显示 x / 共 y 家企业」。</td></tr>
+          <tr><td><b>详情（企业 360）</b></td><td>点企业行的 <span class="ui">详情</span> 打开企业档案弹层，一屏查看：基本信息与用量、账号成员（角色 / 最近登录 / 两步验证状态 / 是否启用）、配置状态（企业发信邮箱、大模型通道、Outlook 授权、邮箱搜索来源、企业资料完整度，<b>均为脱敏状态，不显示任何密钥</b>）、<b>客户跟进备注</b>（可新增备注并按时间倒序查看）、直接授权记录、备用授权码兑换记录、最近操作记录（平台审计 + 企业操作合并）、系统邮件记录、在线会话数；并提供 <span class="ui">强制下线</span>（立即注销该企业全部登录会话）与底部的 <span class="ui">注销并归档企业</span> 危险操作区。</td></tr>
+          <tr><td><b>状态</b></td><td><span class="chip c-green">启用中</span> 或 <span class="chip c-red">已停用</span>。停用后该企业所有账号立即无法登录，已登录的会话全部失效；数据会完整保留，重新启用后恢复可用。</td></tr>
+          <tr><td><b>企业管理员</b></td><td>管理员用户名与最近一次登录时间。若显示「从未登录」，说明客户还没首次登录。</td></tr>
+          <tr><td><b>账号数 / 业务用量</b></td><td>已建账号数 / 账号上限；线索数、已发信数、回复数、订单数与业务库大小，用于判断客户活跃度。</td></tr>
+          <tr><td><b>配额</b></td><td>最大账号数与每日发信上限；未设置上限时显示「不限」。</td></tr>
+          <tr><td><b>编辑</b></td><td>可修改企业名称、套餐、联系人、联系邮箱、备注、最大账号数、每日发信上限、AI 使用次数上限与<b>订阅到期日</b>（留空 / 清空 = 体验版，不拦截；设置了到期日即成为正式订阅，剩余 ≤ 7 天为临期、过期后该企业业务接口会被拦截，仅可查看订阅状态与兑换授权码续费）。<b>企业代码开通后不可修改</b>。最大账号数不能小于该企业现有账号数。修改 / 补填联系邮箱时，若该企业管理员尚未绑定邮箱，会自动绑定为管理员邮箱并标记已验证。</td></tr>
+          <tr><td><b>设置 / 增加 AI 次数</b></td><td>「设置 AI 总额」按本周期总额分配（填 0 表示不限），可选是否重置已用计数；「增加 AI 次数」在当前有效额度上累加，不清零已用次数。试用账户按保底后的有效额度增额，订阅账户按本周期配额增额。企业端「AI 设置 → 使用量与核算」同步显示同一口径的已用 / 剩余与各功能明细。</td></tr>
+          <tr><td><b>发送续费提醒</b></td><td>企业订阅临期（剩余 ≤ 7 天）或已到期时出现在企业行与「临期 / 到期企业」区域，点按钮立即向该企业管理员邮箱发送续费提醒邮件（系统每天也会自动检查并最多发送一次）；发送结果记入「系统邮件发送记录」。</td></tr>
+          <tr><td><b>停用 / 启用</b></td><td>停用需二次确认；停用瞬间删除该企业全部登录会话。续费、暂停合作时使用。停用与「订阅到期」不同：停用会禁止登录，订阅到期只拦截业务功能、仍可登录刷新授权状态，由平台直接续费。</td></tr>
+          <tr><td><b>发送改密链接</b></td><td>向该企业管理员的绑定邮箱发送「重置密码」链接（60 分钟内有效、仅可使用一次）。管理员忘记密码时优先使用，无需告知初始密码；未绑定邮箱时会提示先在「编辑」中补充联系邮箱。点击后需在确认框中点「确定」，系统同步发信并返回结果，同时写入「系统邮件发送记录」。</td></tr>
+          <tr><td><b>重置管理员</b></td><td>把该企业首个管理员密码重置为<b>系统默认初始密码</b>，并强制其下次登录改密；该企业全部会话失效。客户管理员忘记密码时使用，重置后请通过安全渠道告知对方并提醒立即改密。</td></tr>
+          <tr><td><b>企业订阅情况总览</b></td><td>进入「订阅与授权」分区时，<b>首先展示全平台企业的订阅情况</b>：逐企业列出当前套餐、订阅状态（体验版 / 正式订阅 / 临期 / 到期）、到期时间、AI 本周期已用 / 上限与成员使用情况，并按风险优先排序（已到期 → 临期 → 体验版 → 正式订阅），便于先处理需要续费的企业。点企业可直接带入下方授权表单。</td></tr>
+          <tr><td><b>套餐设置</b></td><td>「订阅与授权 → 套餐设置」（<b>仅超级管理员可保存</b>）自定义各套餐的展示名称与默认权益：<b>AI 次数</b>（0 = 不限）、<b>成员上限</b>（0 = 不限）、<b>日发信上限</b>（0 = 不限）、<b>价格</b>、<b>说明</b>与是否启用。保存后立即生效：<b>直接授权 / 生成授权码时，下拉切换套餐会立即把该套餐的 AI 次数与成员上限带入表单</b>（并提示所带权益，可再手动调整），企业端与下拉中的套餐名称同步更新；<b>停用的套餐不再出现在授权下拉中</b>（历史授权不受影响）。套餐标识（trial / standard / pro）作为固定键不变，仅改展示内容。</td></tr>
+          <tr><td><b>直接授权（主流程）</b></td><td>在「订阅与授权」卡片选择企业，设置套餐、有效天数、AI 使用次数（0 = 不限）、成员账号上限（0 = 不调整）、起算方式与备注，点 <span class="ui pri">直接授权并立即生效</span> 即正式开通 / 续费；企业端<b>无需输入任何授权码</b>，刷新或下次登录即生效。默认起算方式：未到期从原到期日顺延、已到期从当天起算；也可选「从今天重新起算」。授权记录表可查看企业、套餐、AI 次数、备注、操作人与新到期时间，并可导出 CSV；企业行与临期企业区的「直接授权」按钮会自动带入该企业。<b>点授权时会弹出二次确认，明确列出该企业当前订阅状态（套餐 / 状态 / 到期日 / 剩余天数）、本次授权参数与起算方式；若该企业已有有效授权（正式订阅中 / 临期），会额外提示「重复授权 / 续费」并提醒确认不是误操作</b>，避免连续给同一企业授权却无提示。授权成功后返回消息会显示「到期由 X 顺延至 Y」的前后对照。</td></tr>
+          <tr><td><b>授权码（备用）</b></td><td>仅当确需线下发给企业时展开「备用：授权码」区域，填写套餐、有效天数、AI 使用次数、成员账号上限、生成数量（1–50）与备注，点 <span class="ui pri">生成授权码</span> 批量生成 <code>AL-XXXX-XXXX-XXXX</code>，复制给企业后在「AI 设置 → 订阅与授权」的折叠备用入口兑换。已兑换的授权码不可作废，未使用的可作废。常规开通与续费请优先使用直接授权。</td></tr>
+          <tr><td><b>系统邮件发送记录</b></td><td>位于控制台「系统邮件发送记录」卡片：逐条记录注册验证、找回密码、平台改密链接、订阅续费提醒的收件邮箱、用途、企业、<b>触发方</b>（用户自助 / 平台管理员 xxx / 系统自动）、结果（已发送 / 未真实发送 / 发送失败）与说明，用于确认邮件是否真实发出及失败原因。该表只对平台超级管理员开放。</td></tr>
+          <tr><td><b>系统邮件发信设置</b></td><td>位于控制台页面下方：配置平台统一的发信邮箱（SMTP 服务器、端口、发信邮箱、授权码 / 密码、发件人名称、发件地址），用于发送注册验证邮件、找回密码链接、后台改密链接与订阅续费提醒，保存后即时生效。密码只保存在服务端，页面不回显明文。</td></tr>
+        </tbody>
+      </table></div>
+      <div class="warn"><span class="ic">⚠️</span><div><b>注意：</b>平台控制台默认没有「删除企业」按钮。停用是企业级的「暂停」，数据不会丢失。确需回收企业时，在企业 <b>详情 → 注销并归档企业</b> 区输入企业代码确认后执行：系统会先<b>完整备份</b>该企业数据库到服务器备份目录（含企业信息与业务库，可由运维手工恢复），再删除企业记录、全部账号与登录会话、租户库文件，并写入审计日志与安全事件。该操作<b>仅超级管理员可执行且不可撤销</b>，请谨慎使用。</div></div>
+      <div class="tip"><span class="ic">📊</span><div><b>用量看板与订阅经营：</b>控制台顶部概览与「运营总览」展示企业总数、<b>正式订阅 / 体验版企业数、临期与到期企业数、AI 用量（本周期）</b>及<b>系统健康状态概览</b>（系统发信邮箱是否配置、平台共享模型是否可用 / 是否冷却中（服务商不限 DeepSeek）、续费提醒后台任务是否运行与提前提醒天数、运行环境与安全措施）；逐项完整探测见下方独立的「系统健康度」分区；「企业运行情况与用量」逐企业展示运行状态、线索/开发信/已发数量、<b>今日用量</b>（发信、AI 调用、邮箱搜索）、<b>近 30 天用量</b>、账号与日发信配额、<b>AI 本周期已用 / 上限与订阅状态</b>、最近活跃时间以及邮箱来源接入情况。配合「订阅与授权」「临期 / 到期企业」「系统邮件发送记录」即可完成开通、分配次数、续费提醒与对账。</div></div>
+
+      <h3 class="sec" id="s3-3">3.3 安全与审计、平台账号、运营设置</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th style="width:170px">功能</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td><b>平台账号管理</b></td><td>在「安全与审计 → 平台账号」查看全部平台控制台账号（角色、邮箱、两步验证是否开启、最近登录、在线会话数、启用状态）。<b>仅超级管理员</b>可新增账号（角色可选 <b>平台运营 / 客服</b> 或 <b>超级管理员</b>，系统生成一次性随机初始密码，仅创建时弹窗显示一次，首次登录强制改密）、<b>编辑</b>（修改任意平台账号的显示名称、登录邮箱与角色；邮箱全平台唯一；<b>不能修改自己的角色</b>，需由其他超级管理员操作）、重置密码（同时清空两步验证与备用码、下线全部会话）、停用 / 启用、删除。系统始终保留至少 1 个启用中的超级管理员；不能停用或删除自己。推荐日常客服 / 运营使用「平台运营」账号，超级管理员仅用于敏感配置。<b>平台账号（含超级管理员）也可像普通账号一样，在右上角「账号与安全」弹层自助修改自己的用户名、显示名、登录邮箱与密码</b>（邮箱全平台唯一、改后旧链接作废），无需依赖其他管理员代改。</td></tr>
+          <tr><td><b>审计日志</b></td><td>记录平台侧关键操作（开通 / 更新 / 停用企业、重置管理员、发送改密链接、直接授权 / 生成 / 作废授权码、分配 AI 次数、续费提醒、系统邮件配置、平台共享模型配置、系统设置、平台账号增删改、代管、强制下线、跟进备注、注销企业等）。支持按<b>类型</b>下拉筛选与<b>关键字</b>搜索，默认显示最近 100 条与总条数；卡片头可一键刷新或导出 CSV。</td></tr>
+          <tr><td><b>安全事件</b></td><td>记录登录成功 / 失败 / 账号锁定 / IP 临时限制、两步验证失败与锁定、开启 / 关闭两步验证、下线设备、来源校验拦截、接口限流、进入 / 退出代管、强制下线、平台账号变更、系统设置变更、注销企业等安全相关事件，含时间、级别（信息 / 重要 / 警告）、账号、来源 IP、企业代码与详情。支持按<b>事件类型</b>、<b>级别</b>与<b>关键字</b>筛选，可导出 CSV。</td></tr>
+          <tr><td><b>系统健康度</b></td><td>独立分区，点顶部「重新检测」或右上角「重新检测」即<b>实时逐项探测</b>（只读，不改数据）：主数据库、全部租户业务库、系统邮件 SMTP、平台共享 AI 模型（含冷却 / 最近错误）、Apollo 平台共享、Hunter 平台共享、续费提醒线程、AI 自动接待线程、安全与审计（近 24h 事件 / 失败登录）、运行环境，共 10 项。每项显示<b>正常 / 警告 / 错误</b>状态、详情与错误原因、检查时间，顶部给出综合健康分与正常 / 警告 / 错误计数。<b>警告</b>表示功能可用但需留意（如线程待命、配置缺失回退），<b>错误</b>需尽快处理；平台共享 Key 的探测<b>只反馈是否已配置，不回显任何密钥或掩码</b>。超级管理员与平台运营均可查看（只读）。</td></tr>
+          <tr><td><b>运营设置</b></td><td>「系统设置 → 平台运营设置」（仅超级管理员可保存）：站点名称、客服邮箱、登录页公告（留空即不显示，最多 500 字；可用于维护通知、活动公告）、<b>企业自助注册开关</b>（关闭后登录页隐藏注册入口并提示联系平台管理员，注册接口直接拒绝）、新注册 / 新开通企业默认套餐、默认 AI 体验次数、默认账号上限、默认每日发信上限。保存后对登录页与后续新企业立即生效，已开通企业不受影响。同页还可维护 <b>平台共享 Apollo / Hunter Key</b>：填入 Key 后点「测试连接」验证连通性；平台共享 Key <b>只存平台主库，企业端一律不可见、不回显任何掩码</b>，企业未填自有 Key 时自动使用平台共享 Key（开关可关闭，关闭后企业必须自带 Key）。</td></tr>
+          <tr><td><b>发信测试</b></td><td>「邮件与通知 → 系统邮件发信设置」提供 <b>发送测试邮件</b>：填写收件邮箱（默认当前平台账号邮箱）后立即通过已配置的系统发信邮箱发送一封测试邮件，并写入「系统邮件发送记录」（用途：系统发信测试）。未配置发信邮箱时如实提示未真实发送。</td></tr>
+          <tr><td><b>导出报表（CSV）</b></td><td>企业清单、用量与计费、直接授权记录、授权码、系统邮件记录、审计日志、安全事件均支持导出 CSV（UTF-8 带 BOM，可直接用 Excel 打开）；所有单元格已做公式注入防护（以 <code>= + - @</code> 开头的内容自动加单引号前缀）。导出内容与当前筛选条件一致。</td></tr>
+          <tr><td><b>防入侵与访问安全</b></td><td>服务端内置：登录失败账号锁定 + 来源 IP 失败次数限制、接口全局限流（默认每 IP 每分钟 600 次，本机不限，可按环境变量调整）、非只读请求的<b>来源校验</b>（拒绝跨站来源的写操作，防 CSRF）、强安全响应头（含 HTTPS 下的 HSTS、禁止 MIME 嗅探、限制 Referrer 与浏览器权限、禁止跨域策略文件）、敏感信息脱敏（页面 / 接口 / 审计日志不出现密码哈希与密钥，疑似 Key 自动打码）、CSV 公式注入防护、每个账号最多保留 20 个会话。平台账号建议开启两步验证；线上应通过 HTTPS 访问并定期备份数据目录。</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ============ 4 ============ -->
+    <section class="chapter" id="s4">
+      <div class="ch-head"><div class="ch-num">4</div><div><h2>企业上手五步（新客户必读）</h2><p>刚开通的企业拿到企业代码与初始账号后，按这个顺序做，约 15 分钟即可跑通第一轮获客。</p></div></div>
+      <div class="steps">
+        <div class="step"><b class="t">第一步：登录并改密</b><p>用平台方单独提供的<b>企业代码 + 初始账号 + 初始密码</b>登录，按页面提示设置自己的用户名与新密码。为避免账号被冒用，首次登录必须先完成改密。新密码需至少 8 位且同时含字母与数字。</p></div>
+        <div class="step"><b class="t">第二步：填写「基础信息」</b><p>左侧 <span class="path">基础设置 → 基础信息</span>：公司名称 / 品牌、官网地址、公司简介、目标市场、商业模式、资质认证、工厂实力；联系人姓名、职位、邮箱、WhatsApp、邮件签名档。填完点右上角 <span class="ui pri">保存基础信息</span>。<br><span class="mini" style="color:var(--muted)">想省时间：在页面顶部「AI 快速填写基础信息」粘贴企业介绍/产品文本或填好官网地址，点 <span class="ui">✨ AI 自动生成</span> 即可补全当前表单里为空的字段（手删掉的内容也会补回来）；没有可补的空白字段时可以勾选「覆盖已有内容」再生成。AI 不可用或生成失败时直接手动填写即可。这些资料只属于你这家企业，是 AI 写开发信、做匹配、签名与报价单的事实依据；没填的资质 AI 不会编造。</span></p></div>
+        <div class="step"><b class="t">第三步：录入「产品库」</b><p>同一页下方「产品」区域点 <span class="ui">＋ 添加产品</span>，逐个录入主营产品的英文名称、一句话卖点与品类。流水线靠它做客户匹配，开发信靠它推荐主打产品，报价单靠它带入产品行。</p></div>
+        <div class="step"><b class="t">第四步：配置「AI 设置」与「发信设置」</b><p><span class="path">基础设置 → AI 设置</span>：默认使用「自动」通道（平台系统 Key，免填 Key，服务商由平台配置）；也可在服务商中改选「仅平台系统 Key」，或填写自己的 DeepSeek / OpenAI / 通义千问 / 豆包 / Kimi / 智谱等 Key（填写后优先用你的 Key 且不限次数）。WorkBuddy 云 AI 已停用，调用失败只回退本地规则。<br><span class="path">基础设置 → 发信设置</span>：配置发信邮箱（SMTP 或 Microsoft Outlook 授权），点 <span class="ui">发送测试邮件</span> 验证通道可用。</p></div>
+        <div class="step"><b class="t">第五步：邀请团队成员（可选）并开始获客</b><p>企业管理员在 <span class="path">基础设置 → 团队账号</span> 添加同事账号（新账号使用默认初始密码，首次登录强制改密）。然后到 <span class="path">获客引擎 → 获客流水线</span> 点 <span class="ui pri">一键运行全部</span>，或在「线索库」录入客户 / 在「客户开发」粘贴目标客户官网，生成并发送第一封开发信。</p></div>
+      </div>
+      <div class="tip"><span class="ic">💡</span><div><b>顺序建议：</b>先填资料和产品，再配 AI 和邮箱，最后跑流水线。资料没填全时流水线会提示完成度不足，AI 写出来的内容也会很空泛。</div></div>
+    </section>
+
+    <!-- ============ 5 ============ -->
+    <section class="chapter" id="s5">
+      <div class="ch-head"><div class="ch-num">5</div><div><h2>功能模块详解（企业侧）</h2><p>左侧导航从上到下分为「概览 / 基础设置 / 获客引擎 / 转化」四组。以下按导航顺序说明。</p></div></div>
+
+      <h3 class="sec" id="s5-1">工作台 · 基础信息 · 独立站</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th style="width:130px">页面</th><th>用途与操作</th></tr></thead>
+        <tbody>
+          <tr><td><b>工作台</b></td><td>登录后的首页。顶部显示欢迎语与当前企业名称，四张统计卡（线索库、强相关客户、已发开发信、客户回复）、获客转化漏斗与「快速开始」清单。点 <span class="ui pri">启动获客任务</span> 可直接跳到获客流水线。</td></tr>
+          <tr><td><b>基础信息</b></td><td>企业的「三份资料」：业务背景（公司名、官网、简介、目标市场、商业模式、资质、工厂）、个人背景（联系人、职位、邮箱、WhatsApp、签名档）与产品库。页面顶部支持「AI 快速填写」：填官网或粘贴文本后点 <span class="ui">✨ AI 自动生成</span>，只补全当前表单里为空的字段（含刚删掉的内容），勾选「覆盖已有内容」才会改写已有值；AI 不可用时手动填写。页头环形图显示资料完成度；<b>修改后务必点 <span class="ui pri">保存基础信息</span></b>，否则刷新后会回到上次保存的内容。产品库支持添加 / 移除产品。</td></tr>
+          <tr><td><b>独立站</b></td><td>展示并抓取贵司官网（独立站）内容，作为开发信的信任背书与图片素材来源；右上角 <span class="ui">重新抓取站点</span> 可刷新。只有使用图文图片模板的老客户才会引用官网图片，普通企业默认使用通用文字模板。</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 class="sec" id="s5-2">AI 设置（自动通道 / 平台系统 Key / 自带 Key）与订阅授权</h3>
+      <p>左侧 <span class="path">基础设置 → AI 设置</span>。大模型用于写开发信、生成 ICP 客户画像、分析客户回复、起草回复等；<b>未配置或调用失败时自动回退到本地写手 / 本地规则，流程不中断</b>。</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th style="width:170px">运行方式</th><th>行为</th></tr></thead>
+        <tbody>
+          <tr><td><b>自动通道</b><br><span class="chip c-green">免 Key</span></td><td>注册 / 新开通企业默认调用平台管理端配置的系统 Key，<b>服务商不限 DeepSeek</b>（可选 DeepSeek / OpenAI / 通义千问 / 豆包 / Kimi / 智谱 GLM / 自定义兼容接口），无需填写 API Key，也不暴露平台密钥。调用失败、Key 失效或额度不足时回退本地规则，<b>不再切换 WorkBuddy 云 AI</b>。页面可查看当前状态并测试连接。</td></tr>
+          <tr><td><b>仅平台系统 Key</b><br><span class="chip c-green">免填 Key</span></td><td>正式订阅企业可指定平台系统通道并消耗订阅额度，实际服务商由平台配置决定；次数用完后可续费 / 申请管理端增额，或切换企业自有 Key。</td></tr>
+          <tr><td><b>企业自带 Key</b></td><td>仅正式订阅企业的管理员可配置，支持 DeepSeek、OpenAI、通义千问、豆包、Kimi、智谱 GLM 及任意 OpenAI 兼容接口（自定义 Base URL + 模型名）。在表单中选择服务商、填写 API Key（可点「显示」核对）、点 <span class="ui pri">保存配置</span> 保存，或点 <span class="ui">保存并测试连接</span> 一并验证。Key 只保存在服务端，页面仅显示尾号 4 位；<b>页面保存的自有 Key 优先于平台通道，且不受 AI 使用次数限制</b>。</td></tr>
+          <tr><td><b>本地规则模式</b></td><td>未配置 Key 且平台系统 Key 不可用时，状态显示「AI 未配置（本地规则模式）」，系统用本地模板与规则生成内容，仍可正常跑流水线与发信，但文案智能程度不如大模型。</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note"><span class="ic">ℹ️</span><div>企业账号默认使用系统管理端配置的 API Key。正式订阅后，企业管理员可选择继续使用订阅额度，也可填写企业自己的 Key；切换后点保存即时生效，无需重启服务。试用账户不开放自有 Key 配置。</div></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th style="width:170px">订阅与授权（AI 设置页顶部卡片）</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td><b>订阅状态</b></td><td>显示套餐、状态（未正式开通（体验版）/ 正式订阅中 · 剩余 N 天 / 临期 · 剩余 N 天 / 已到期）、到期时间、开通时间、本周期 AI 已用 / 剩余次数与统计起点。顶部横幅同步提示：体验版由平台直接开通，临期 / 到期联系平台续费。</td></tr>
+          <tr><td><b>企业自助注册后</b></td><td>默认为<b>体验版</b>（未正式开通）：可使用系统分配的体验次数（默认 10 次），不拦截业务功能；平台管理端在控制台点「直接授权」后，企业<b>无需输入任何信息</b>，刷新或下次登录即正式开通，并获得本周期 AI 使用次数。</td></tr>
+          <tr><td><b>刷新授权状态</b></td><td>订阅卡片右上角与顶部横幅提供「刷新授权状态」按钮；平台刚完成授权时点击即可立即同步。到期拦截层也以「刷新授权状态」为主按钮，并每 10 秒自动检查一次平台授权结果，授权后自动恢复，无需客户输入。</td></tr>
+          <tr><td><b>兑换授权码（备用）</b></td><td>仅在收到线下授权码时展开「备用：已收到线下授权码？」并兑换；仅<b>企业管理员</b>可操作（普通成员入口隐藏并提示联系平台管理员）。兑换成功后：未到期企业从原到期日顺延，已到期企业从当天起算；套餐按授权码更新；本周期 AI 次数按新码重新分配且已用计数清零。已使用的授权码不能重复兑换。</td></tr>
+          <tr><td><b>续费 / 临期</b></td><td>到期前 7 天内为「临期」，页面顶部横幅与订阅卡片会提示剩余天数，平台也会向管理员邮箱发送续费提醒（每天最多一次，平台也可手动立即发送）。</td></tr>
+          <tr><td><b>已到期</b></td><td>订阅到期后登录仍可进入，但工作台会弹出「订阅已到期」拦截层，业务接口被拒绝；平台管理端直接续费后，点「刷新授权状态」或等待自动轮询即可恢复使用。此限制仅针对企业正式订阅，体验版不会拦截。</td></tr>
+          <tr><td><b>AI 使用量与核算</b></td><td>「AI 使用量与核算」卡片按<b>本周期</b>（平台直接授权 / 兑换授权码 / 平台重置用量的时刻起）显示已用 / 剩余总次数与 8 个 AI 功能各自的次数；统计口径与企业端、平台管理端完全一致，平台控制台租户行与用量看板可同步核对。</td></tr>
+        </tbody>
+      </table></div>
+      <div class="tip"><span class="ic">🎁</span><div><b>AI 使用次数：</b>新注册 / 新开通企业默认拥有 <b>10 次</b> 体验（平台可在控制台调整或分配，0 表示不限）；正式开通后按授权码分配本周期次数，续费兑换新授权码时重新分配并清零已用。涉及大模型的 8 项功能为：AI 生成企业基础信息、AI 拆解客户画像 / ICP、AI 自动搜索发现客户、AI 撰写首封开发信、AI 编排图文开发信、AI 判断客户回复意向、AI 起草回复邮件、AI 生成跟进话术。系统在每次调用前会检查：<b>扣除本次后剩余次数必须不少于尚未体验过的功能数量</b>，从而保证每个 AI 功能至少都能用一次（例如只反复用「开发信撰写」时，剩余次数会为尚未体验过的功能各保留 1 次；所有功能各体验 1 次后，余下次数可自由使用）。次数用完后，明确点 AI 的入口会提示；开发信、ICP、AI 搜索、回复分析 / 起草、跟进话术会自动回退本地规则或明确跳过，不影响主流程。可在「AI 设置」页的「AI 使用量与核算」卡片查看本周期已用 / 剩余次数与各功能状态；<b>平台系统 Key（服务商不限 DeepSeek）计入企业 AI 使用次数，填写企业自己的 API Key 后不限次数</b>。</div></div>
+
+      <h3 class="sec" id="s5-3">发信设置</h3>
+      <p>左侧 <span class="path">基础设置 → 发信设置</span>。只有企业管理员可修改；右上角状态标签显示「已连接 / 未配置」。两种通道任选其一：</p>
+      <div class="tip"><span class="ic">🔎</span><div><b>邮箱搜索来源：</b>同页顶部默认启用系统数据获取方式（官网公开抓取 + 内置买家池 + 人工录入），企业可在 Apollo / Hunter 填入自己的 API Key 并勾选启用，官网抓不到邮箱时用它兜底。<b>保存新 Key 会先真实探测连通性：无效 / 过期 Key 直接拒绝保存（不会标记为"已配置"），额度耗尽也会提示；若只是网络暂时不可达，会放行保存但明确标注"未验证"，避免断网时连有效 Key 都存不下。</b>也可随时点每行右侧的 <span class="ui">测试连接</span> 单独验证 Key 是否有效。页面顶部有 <b>系统接口使用约定勾选确认框</b>，首次使用系统接口前请勾选（仅保存在本机浏览器作为知情留痕，不上传、不含任何密钥）。<b>密钥分级可见：</b>企业自有 Key 只存服务端、页面显示尾号；<b>平台共享 Key（Apollo / Hunter / 大模型 / 发信）一律不在前端展示，连掩码尾号都不回显</b>，仅以「可用 / 不可用」或「平台共享 · 已就绪」告知状态。每次查询都会计入平台用量看板，便于计费。</div></div>
+      <div class="grid g2">
+        <div class="tile"><b>方式一：SMTP 应用密码</b><p>选择服务商 / 填写 SMTP 主机与端口、发信邮箱地址、授权码（应用专用密码）、发件人名称。国内 QQ / 163 企业邮箱、Gmail、自建邮局等可用此方式。<b>不要填邮箱网页登录密码</b>，需在邮箱后台开启 SMTP 并生成授权码。</p></div>
+        <div class="tile"><b>方式二：Microsoft Outlook 授权</b><p>微软已停用 outlook.com / Microsoft 365 的授权码登录，请使用 OAuth2：按页面指引填写 Client ID（如需）→ 点 <span class="ui">连接 Outlook 邮箱（生成授权码）</span> → 打开微软授权页并用<b>你要授权的那一个邮箱账号</b>登录并同意 → 回到页面点 <span class="ui">刷新状态</span>。授权后可点 <span class="ui">解除授权</span> 断开。</p></div>
+      </div>
+      <p>配置完成后点 <span class="ui pri">保存配置</span>，再点 <span class="ui">发送测试邮件</span> 验证。发信通道属于当前企业私有，不会与其它企业共享。</p>
+      <div class="warn"><span class="ic">⚠️</span><div><b>发信配额：</b>平台可能为企业设置了「每日发信上限」。当天已发送数量达到上限后，再发送会被拦截并提示「该企业今日发信已达上限」；另外邮箱服务商自身也有每日发信限制，请合理控制节奏，避免被判定为垃圾邮件。</div></div>
+
+      <h3 class="sec" id="s5-4">团队账号（仅企业管理员可见）</h3>
+      <p>左侧 <span class="path">基础设置 → 团队账号</span>。页面顶部显示「已使用 X / Y 个账号」，达到上限后 <span class="ui">＋ 添加账号</span> 按钮会置灰并提示联系平台管理员调整配额。</p>
+      <ul>
+        <li><b>添加账号：</b>点 <span class="ui pri">＋ 添加账号</span>，输入用户名（3–32 位字母、数字、下划线、点或短横线），选择角色（管理员 / 普通成员），可填显示名称与<b>登录邮箱</b>（选填）。<b>建议填写真实邮箱</b>：填了邮箱的成员忘记密码时可在登录页自助找回；不填则只能用管理员重置密码的方式。邮箱需通过格式校验，且全平台唯一。新账号使用系统默认初始密码，首次登录强制改密。请通过安全渠道把「企业代码 + 用户名 + 初始密码」告知同事，并提醒其首次登录后立即改密。</li>
+        <li><b>设为管理员 / 降为成员：</b>在账号行点对应按钮。降为成员后该账号立即失去团队管理、发信设置、AI 设置权限。</li>
+        <li><b>改邮箱：</b>成员行的 <span class="ui">改邮箱</span> 可给成员<b>补绑 / 修改 / 清空</b>登录邮箱。列表「登录邮箱」列会显示各成员邮箱；未绑定的会标注「无法找回密码」。改邮箱后新邮箱立即生效，之前发出的改密 / 验证链接作废。邮箱同样要求格式正确且全平台唯一。</li>
+        <li><b>重置密码：</b>把该账号密码重置为系统默认初始密码，踢下线并强制下次登录改密。</li>
+        <li><b>删除账号：</b>删除后该账号立即失效，历史业务数据保留。</li>
+        <li><b>保护规则：</b>不能删除、降级或重置自己；企业至少保留一名管理员（最后一个管理员不能降级 / 删除）。</li>
+      </ul>
+
+      <h3 class="sec" id="s5-5">获客流水线（5 步）</h3>
+      <p>左侧 <span class="path">获客引擎 → 获客流水线</span>。点 <span class="ui pri">一键运行全部</span> 自动跑完五步，也可展开每一步单独点 <span class="ui">运行此步</span>，每一步的输出、标签与耗时都会留痕。</p>
+      <div class="flow">
+        <div class="fstep"><b>① 画像</b><span>根据基础信息与产品库生成 ICP 客户画像</span></div>
+        <div class="fstep"><b>② 搜索</b><span>Apollo / AI 发现公司，Hunter 补充邮箱，官网核验；无邮箱但有公开电话 / WhatsApp / LinkedIn / 表单的收录为非邮箱线索</span></div>
+        <div class="fstep"><b>③ 初筛</b><span>访问官网，按排除词过滤不相关行业</span></div>
+        <div class="fstep"><b>④ 匹配</b><span>按产品相关度打分：强相关 / 潜在 / 已排除</span></div>
+        <div class="fstep"><b>⑤ 写信</b><span>为达标客户生成开发信（一户一信）</span></div>
+      </div>
+      <div class="tip"><span class="ic">📜</span><div><b>运行记录（卡片「运行记录」）：</b>每次「一键运行全部」的真实结果都会留痕，按时间倒序展示运行状态（已完成 / 运行中 / 失败）、开始时间、耗时、强相关数与开发信数。点某条「展开」可查看五步各自的详细输出与标签；失败记录会显示具体原因（例如全部来源未配置）。运行完成后该列表自动刷新，也可点「刷新记录」手动更新。这里统计的是流水线每次运行的产出；线索库与客户经营的实时数据请到 <span class="path">线索库 / 数据看板</span> 查看。早期历史记录缺少步骤明细时会标注「旧记录无明细数据」，不影响新记录。</div></div>
+      <h4 class="sub">流水线配置（卡片「⚙ 流水线配置」展开后修改）</h4>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th style="width:200px">配置项</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td><b>自动获客来源</b></td><td>可多选 Apollo 企业检索、大模型 AI 搜索，并开启 Hunter 补充邮箱。Apollo 需要企业 API Key；AI 搜索需要可用大模型；展开配置即可看到三个来源的实时可用状态（Apollo / AI / Hunter 剩余次数），全部不可用时运行前会直接提示。任一来源失败不会阻断其它来源，步骤输出会显示每个来源的成功 / 失败原因；某来源接口正常但检索到 0 家时记为「无结果、不计成功」，当所有来源都无结果 / 失败时会直接报错，<b>不会假装跑成功却产出 0 条线索</b>。线索库已有真实邮箱的客户直接复用，不重复消耗 Hunter 额度；AI 搜索会排除线索库已有域名；已转正式客户的域名不会进入冷开发队列。官网没有公开邮箱、但有公开电话 / WhatsApp / LinkedIn / 联系表单的公司会作为「非邮箱线索」入库（仅人工触达，不写开发信、不自动发信）；什么可核验联系方式都没有的候选跳过并记入 30 天不再重复处理名单。</td></tr>
+          <tr><td><b>每轮搜索公司数</b></td><td>第 2 步每个启用来源的候选公司上限（1–200），合并后按官网域名去重。</td></tr>
+          <tr><td><b>强相关分数阈值</b></td><td>相关度 ≥ 此分数标为「强相关」并进入写信（默认 80）。</td></tr>
+          <tr><td><b>潜在客户分数阈值</b></td><td>低于此分数直接排除（默认 50），介于两者之间标为「潜在」。</td></tr>
+          <tr><td><b>每轮最多生成开发信</b></td><td>第 5 步每轮最多生成多少封，0 = 不限。</td></tr>
+          <tr><td><b>开发信词数下限 / 上限</b></td><td>写入提示词，约束 AI 开发信长度。</td></tr>
+          <tr><td><b>初筛排除关键词</b></td><td>命中客户行业即排除，逗号或顿号分隔。</td></tr>
+          <tr><td><b>目标市场</b></td><td>覆盖「基础信息」里的目标市场；留空则沿用基础信息。</td></tr>
+          <tr><td><b>开发信语言与文化策略</b></td><td><b>跟随目标市场首选商务语言（默认推荐）</b>：按客户所在国家自动选择语言与商务礼仪——德国 / 奥地利 / 瑞士用德语（正式、重事实与精确），法国用法语（礼貌、先建立关系），日本用日语（敬语、谦逊、耐心），韩国用韩语（敬语），西班牙 / 拉美用西语，巴西 / 葡萄牙用葡语，意大利用意大利语，波兰用波兰语，俄罗斯用俄语，土耳其用土耳其语，越南 / 泰国 / 印尼用当地语言，沙特等阿语市场用阿拉伯语；美国 / 英国 / 澳大利亚 / 荷兰 / 阿联酋 / 新加坡等英语商务区用英语。同时按市场调整称呼、正式度、直接度、沟通禁忌与跟进节奏。<b>统一英文</b>：所有客户都写英文，但仍按国家调整称呼、语气与礼仪。<br><span class="mini" style="color:var(--muted)">客户回复草稿、跟进信与 CRM 跟进话术始终跟随客户来信的语言（客户用德语写就用德语回，用英语写就用英语回）；意向判断也会考虑文化差异（如日韩委婉拒绝不等于高意向）。无大模型时本地写手保持英文，但会按市场调整称呼与结束语。</span></td></tr>
+          <tr><td><b>一户一信</b></td><td>已有开发信的客户跳过，不重复写。</td></tr>
+          <tr><td><b>用大模型撰写开发信</b></td><td>关闭或大模型不可用时使用本地写手，同样经过质检。</td></tr>
+        </tbody>
+      </table></div>
+      <p>改完点 <span class="ui pri">保存配置</span>、<span class="ui">保存并运行</span> 或 <span class="ui">恢复默认</span>；页面顶部 <span class="ui">重置</span> 清空当前运行展示。</p>
+      <div class="note"><span class="ic">ℹ️</span><div><b>固定规则：</b>只给有真实收件邮箱的客户写开发信；主推产品取自贵司录入的产品库；首封不谈报价，结尾只问一个具体需求问题。候选公司的数量与来源以平台实际接入的数据源为准，演示环境可能仅提供少量示例数据。</div></div>
+
+      <h3 class="sec" id="s5-6">线索库</h3>
+      <p>左侧 <span class="path">获客引擎 → 线索库</span>。流水线初筛 / 强相关匹配 / 手动录入的客户都在这里，列表显示公司、官网、国家、行业、匹配产品、相关度、状态、<b>收件邮箱及来源</b>。</p>
+      <ul>
+        <li><b>添加线索：</b>点 <span class="ui pri">＋ 添加线索</span>。可从弹窗顶部「从已有线索带入」下拉一键填充全部字段；只填<b>官网域名</b>时会自动推断<b>公司名</b>与<b>国家</b>（如 <code>grillundfire.de</code> → Grillundfire / 德国），再按需修改国家 / 行业、相关度、匹配产品等。邮箱可以填写已核实的真实邮箱；<b>也可以留空只填官网</b>，系统会自动访问该官网公开页面（首页 / 联系 / 关于页）查找公开邮箱，找到则自动填入并标注来源页面；找不到邮箱但页面有公开电话 / WhatsApp / LinkedIn / 联系表单时，会作为「非邮箱线索」收录并提示仅人工触达、不自动发信；二者都没有才拒绝收录并提示人工核实。官网会自动归一化（去协议、去 <code>www.</code>、去路径），相同官网或相同邮箱的线索不会重复入库。</li>
+        <li><b>联系人列：</b>可靠数据源或人工录入的<b>对接联系人与职位</b>显示在「联系人」列；详情弹层「查看来源」里也能看到。手动录入暂不强制填写联系人。</li>
+        <li><b>邮箱列：</b>每条邮箱下方显示来源标签 —— <span class="chip c-green">✓ 官网公开抓取</span>、<span class="chip c-blue">✓ Apollo（可靠数据源）</span>、<span class="chip c-blue">✓ 数据源提供</span>、<span class="chip c-gray">✓ 人工录入 / 已核对</span>；可核验的来源附「来源页 ↗」可点开核对。信息来源也体现在「客户信息源」筛选中（可按 Apollo 等筛出）。点邮箱旁的 <span class="ui">复制</span> 可复制，点 <span class="ui">改</span> 可更正为核实到的真实邮箱。<b>没有邮箱的线索也会显示：有官网公开电话 / WhatsApp / LinkedIn / 联系表单的标注「待补邮箱 · 非邮箱线索 · 仅人工触达，不自动发信」，可直接点渠道图标人工触达或点「补邮箱」；什么联系方式都没有的历史线索标注「缺邮箱 · 不参与开发」。</b>工具栏可按「全部联系方式 / 有邮箱 / 非邮箱线索（待补邮箱）/ 无联系方式」筛选，搜索框也支持按公开电话、WhatsApp、LinkedIn 查找。</li>
+        <li><b>Hunter.io 一键获客：</b>企业管理员可在「AI 设置 → 邮箱搜索来源」填写自己的 Hunter API Key。随后在「线索库 → Hunter 一键获客」填写一个官网域名，或一次粘贴多个域名（最多 20 个），点 <span class="ui pri">查询并自动保存</span> / <span class="ui pri">一键自动获客并保存</span>。系统会把<b>公司资料、全部符合来源规则的邮箱、姓名、职位、置信度、验证状态与来源页永久保存为客户资源</b>；同一客户有多个邮箱时分为主邮箱和备用邮箱，主邮箱用于发信，可在客户 360° 中切换，原主邮箱不会删除。Hunter 结果可能为 <b>accept_all / risky</b>，不等于已确认可投递；平台不预测邮箱，也不会因查询自动发信。早期 Hunter 历史线索仍标注为「历史数据源」，与新版企业 API 来源区分。</li>
+        <li><b>Hunter 免费体验：</b>自助注册企业默认获得平台提供的 <b>1 次</b> Hunter 查询体验（成功查询计 1 次，失败退回）；额度用完后可配置企业自己的 Hunter API Key，<b>自有 Key 不限平台体验次数</b>。平台共享 Key 与体验次数由平台超管在「系统管理端 → 系统设置」维护，页面只显示密钥尾号。</li>
+        <li><b>客户 360° 档案：</b>点「跟进」或「查看来源 →」打开该客户的完整档案——顶部是<b>开发信 / 已发送 / 客户回复 / 报价单 / 跟进</b>数量概览，下面分区展示<b>客户档案、客户资源与多邮箱、邮件往来、客户回复、报价订单、跟进时间线</b>。「客户资源与多邮箱」显示 Hunter 公司资源、收录数、搜索次数，以及每个邮箱的主 / 次标记、联系人、职位、置信度、验证状态和来源页；备用邮箱可点 <span class="ui">设为主邮箱</span>。一个客户的所有信息都归在同一条主记录下：收到回信、生成报价、发信、记跟进会自动挂到这个客户并可在这里回看。弹层底部可直接 <span class="ui">改阶段 / 改负责人 / 改标签 / 建报价单 / 写开发信 / 导出档案</span>。</li>
+        <li><b>删除线索：</b>操作列点 <span class="ui">删</span>（或详情弹层「删除线索」）可清理录错、重复或无效的线索，需二次确认。<b>删除会连带删除该线索名下的开发信，但客户回复记录按邮箱独立保留</b>，不受影响。此操作不可撤销。</li>
+        <li><b>状态颜色：</b>强相关（绿色）、潜在（黄色/蓝色）、已排除（灰色）。</li>
+        <li><b>质量分（判断信号卡）：</b>「相关度」看产品是否对口，「质量分」看<b>这条线索值不值得现在投入人力跟进</b>（满分 100）。由 5 个正向因子相加再扣风险：<b>对口度 30</b>（匹配分折算）、<b>可触达 25</b>（邮箱来源可核验 &gt; 仅官网公开渠道 &gt; 无）、<b>可核验 15</b>（是否带来源页）、<b>联系人 20</b>（姓名 + 职位 &gt; 仅姓名）、<b>多渠道 10</b>（邮箱外还有电话 / WhatsApp / LinkedIn / 表单）；风险扣分：<b>同行 / 竞品 −30</b>、<b>聚合目录来源 −12</b>、<b>通用邮箱（info@ / sales@ 等）−8</b>、<b>邮箱域名与官网不一致 −6</b>、<b>免费邮箱 −4</b>、<b>历史退信 −25</b>。等级：<b>A ≥ 75 优先跟进</b>、<b>B ≥ 60 可跟进</b>、<b>C ≥ 40 培育池</b>、<b>D &lt; 40 不建议主动开发</b>。线索库列表新增「质量」列（等级徽章 + 分数 + 行内风险标签，鼠标悬停可看每个因子的得分依据与扣分原因），工具栏可按质量等级筛选、按质量分排序，顶部摘要 chips 显示 A / B / C / D 各有多少家（点击即筛），搜索框也可搜质量建议或风险词（如「退信」「同行」）。客户 360° 档案新增「判断信号卡」：分数、等级、下一步建议、5 个因子得分条与风险扣分明细。质量分只用于排序与提示，不改变收录规则：不预测邮箱、非邮箱线索不自动发信。</li>
+        <li><b>销售阶段（与相关度不同的两条线）：</b>「相关度」是 AI 打的产品匹配分，「销售阶段」是客户推进到哪一步（新线索 → 已联系 → 已回复 → 有意向 → 报价中 → 成交 / 流失）。点列表里的阶段标签即可改；同时系统会自动推进：收到回信→已回复、AI 判定高/中意向→有意向、建报价单→报价中、订单成交/流失→成交/流失（只前进不后退，成交/流失后锁定）。每次流转自动记一条跟进。可按阶段筛选，也有「≥30/60/90 天无触点」的<b>陈旧客户召回</b>——按发信、回复、报价、跟进里最近的一次算，已成交/流失的不计入。</li>
+        <li><b>负责人：</b>点负责人列的「＋负责人」可把线索分配给团队成员（填对方用户名），便于分工；可按负责人筛选。</li>
+        <li><b>跟进记录：</b>在客户 360° 档案的「跟进时间线」里可记一条跟进（备注 / 电话 / 邮件 / 会面），形成该客户的完整沟通时间线，阶段流转也会自动记录其中。</li>
+        <li><b>标签：</b>点标签列的「＋标签」给客户打自定义标签（多个用逗号分隔，如「重点,欧洲,已验厂」），顶部可按标签筛选，方便按业务维度分类经营。</li>
+        <li><b>批量操作：</b>勾选多条线索后顶部出现批量栏，可批量改阶段、改相关度状态、设负责人、<b>合并重复客户</b>或批量删除（需二次确认）。合并会把选中客户的邮件/回复/订单/跟进全部并入保留的那条，联系方式与标签取并集。</li>
+        <li><b>导出：</b>「↓ 导出 CSV」把<b>当前筛选结果</b>导出为表格（含联系人、职位、主邮箱、全部主 / 次邮箱、邮箱来源、阶段、负责人、标签，以及<b>质量分、质量等级、主要风险、下一步建议</b>等），Excel 可直接打开；客户 360° 档案里的「导出档案 ↓」则把<b>单个客户的完整档案</b>（含客户资源、全部主次邮箱、往来邮件、回复、订单、时间线）导出为 JSON，方便携带与交接。</li>
+      </ul>
+
+      <h3 class="sec" id="s5-6b">客户管理（客户自动浮现 + 经营中心）</h3>
+      <p><b>「客户」= 产生真实互动的关系，而不是单方面触达的对象。</b>线索与客户共用同一主体与归属链，<b>所有往来数据（开发信 / 回复 / 报价单 / 已发信 / 跟进）都完整归到客户名下，不会丢失</b>。客户不是靠手动一个个打标，而是随着真实业务自然浮现。</p>
+      <ul>
+        <li><b>客户自动浮现：</b>一条线索一旦收到客户回复、推进到「有意向 / 报价中 / 成交 / 流失」阶段，或创建了报价订单，就<b>自动成为正式客户</b>进入客户池。仅「发过开发信」不算客户（单方面触达）。历史数据在系统启动时自动补齐。你无需再手动转化每一家。</li>
+        <li><b>手动转化（补充）：</b>确有价值的线索，可在「线索库」每行点 <span class="ui pri">转客户</span>，或在 360° 档案底部点 <span class="ui pri">★ 转为客户</span>，可指定销售阶段；批量栏有 <span class="ui pri">★ 批量转客户</span>。转化会自动记一条时间线。</li>
+        <li><b>客户经营中心：</b>左侧 <span class="path">获客引擎 → 客户管理</span>。顶部统计卡显示正式客户数 / 跟进中 / 高意向 / 已成交；<b>销售阶段看板</b>按阶段筛选。客户列表并列两个维度：<b>温度</b>（🔥高 / ☀中 / ❄低，AI 依据回复判定）和<b>销售阶段</b>（人工推进的进度），并显示真实往来汇总（几条回复 / 几个订单 / 已发信 / 成交额）。点 <span class="ui pri">360° 档案</span> 看完整经营全貌。</li>
+        <li><b>打通私域运营：</b>「私域运营」意向看板里的客户卡片<b>点击即可直达该客户的 360° 档案</b>，不再割裂；工作台的「正式客户」统计卡也可点击进入。</li>
+        <li><b>退回线索池：</b>客户列表或档案里点 <span class="ui">退回</span> 可把客户退回线索池，往来记录保留不删，仅从客户池移除。</li>
+      </ul>
+
+      <h3 class="sec" id="s5-7">客户开发（粘贴官网 → 抓取 → 写图文开发信）</h3>
+      <p>左侧 <span class="path">获客引擎 → 客户开发</span>。适合「已有目标客户名单、只知道官网」的场景：</p>
+      <div class="steps">
+        <div class="step"><b class="t">粘贴目标客户官网</b><p>每行一个网址，可一次粘贴多家。</p></div>
+        <div class="step"><b class="t">点 <span class="ui pri">抓取并分析</span></b><p>系统抓取官网内容，提取公司名、简介、关键词，并尝试从页面文本提取公开邮箱。</p></div>
+        <div class="step"><b class="t">生成图文开发信</b><p>点单家的 <span class="ui">AI 生成图文开发信</span>，或点 <span class="ui pri">为全部客户生成图文开发信</span>。生成后可 <span class="ui">编辑图文</span>、<span class="ui">查看邮件全文</span>、<span class="ui">重新生成</span>。</p></div>
+        <div class="step"><b class="t">发送</b><p><span class="ui pri">🚀 后台发送</span> 通过企业自己的发信通道真实投递（发送前会确认收件人邮箱来自真实页面 / 可靠来源，没有则要求人工填写）；也可 <span class="ui">复制图文邮件</span> 或 <span class="ui">用邮箱客户端发</span>。已发送的邮件会进入「④ 已发送邮件存档」，可随时回看全文。</p></div>
+      </div>
+      <div class="note"><span class="ic">ℹ️</span><div><b>图文邮件模板：</b>系统自动使用<b>通用文字模板</b>（公司名、简介、产品列表、签名与退订说明），全部内容取自贵司自己的基础信息与产品库，不会出现其它企业的素材。编辑器会隐藏图片选择区，避免出现不属于贵司的图片。</div></div>
+
+      <h3 class="sec" id="s5-8">AI 成单 · 开发信 · 客户回复 · 报价订单</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th style="width:120px">页面</th><th>用途与操作</th></tr></thead>
+        <tbody>
+          <tr><td><b>AI 成单</b></td><td>成交驾驶舱：按优先级列出每个商机「当前最佳下一步」——需人工接管客户回复、判断新回复意向、起草回复、发送回复、生成报价单草稿、生成跟进信（首封发出 3 天未回 / 报价发出 2 天无动静自动提醒，最多跟进 3 封）、打开 PI 报价单、待审核邮件提醒等。点 <span class="ui pri">⚡ 一键推进</span>：同步收件箱 → 判断新回复意向 → 为高/中意向起草回复 → 为到期未回客户生成跟进信草稿；未开启自动接待时<b>只生成草稿与建议，不会自动发信、也不会自动报价</b>。下方漏斗显示线索 → 已触达 → 已回复 → 报价中 → 已成交与回复率 / 报价成交率。上线前提：先在「基础信息 → 产品库」给产品填上<b>真实单价 / 起订量 / 交期</b>，AI 报价单只会引用这些真实数据，没填的单价会留空待你补充，绝不编造。是否算「AI 成单」：AI 负责推进到客户确认报价，合同 / 收款 / 发货仍由人完成。</td></tr>
+          <tr><td><b>开发信</b></td><td>查看流水线与手动生成的开发信草稿：支持多版本切换、正文与图文预览、<span class="ui">AI 写一封开发信</span> 单独补写（从客户下拉选择，留空自动选第一家，无需手打公司名）、审核后发送。每封发出前需人工确认收件人。页面下方有已发存档入口与「AI 跟进话术」。</td></tr>
+          <tr><td><b>客户回复</b></td><td>点 <span class="ui pri">同步回复</span> 通过已授权的 Outlook 邮箱或 IMAP 收取客户回信；对每条回信可 <span class="ui">AI 判断意向</span>（结合当地文化判断真实意向，如日韩委婉表达不会被当作明确高意向）、<span class="ui">AI 起草回复</span>（自动跟随客户来信语言，并按客户市场调整礼仪）、<span class="ui pri">发送回复</span>（可先点 <span class="ui">编辑回复</span> 直接改正文；发出后归档、推进阶段，并把该客户转为「人工接管」）、<span class="ui">复制回复</span>、<span class="ui pri">→ 建报价单</span>（按邮箱匹配线索带入真实客户资料）、<span class="ui">带入手动粘贴</span>、标记已处理 / 未处理。页面顶部有 <b>AI 自动接待</b> 开关：开启后新回复自动判断意向并起草，安全回复（确认收到 / 询问规格，且不含客户原文没有的具体金额、数量、折扣、交期）自动发出；涉及议价、付款条款、合同、投诉质量法律、明确要求人工、未归属线索、AI 未配置或额度用完、以及 AI 回复后客户再次来信，一律标为「需人工接管」且绝不自动发送。对任一客户可随时点 <span class="ui">人工接管</span> 让 AI 停止自动回复，处理完点 <span class="ui">交还 AI</span> 恢复。自动回复可在已发信查看原文。也可手动粘贴一条客户回复进来分析。</td></tr>
+          <tr><td><b>报价订单</b></td><td>点 <span class="ui pri">＋ 新建订单 / 报价</span> 填写客户、产品、数量、单价、条款等保存；也可在「AI 成单」由客户回复一键生成报价草稿（产品、数量、单价自动带出，核对后发送）。每张订单可生成正式报价单（PI）预览，支持 <span class="ui">打印 / 存 PDF</span> 与 <span class="ui pri">把 PI 发给客户</span>（发件人与签名取自贵司基础信息）。订单状态按「待报价 → 已报价 → 谈判中 → 成交」跟进，成交后记录收款。</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 class="sec" id="s5-9">私域运营 · 数据看板</h3>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th style="width:120px">页面</th><th>用途与操作</th></tr></thead>
+        <tbody>
+          <tr><td><b>私域运营</b></td><td>三块内容：<b>意向客户看板</b>（按 AI 意向分级，点卡片直达客户 360° 档案）、<b>跟进提醒</b>（待分析 / 待处理回复、发信 3 天未回、待跟进报价单）与 <b>AI 跟进话术</b>（结合真实客户与目标市场规则生成，<span class="ui">换一条</span> 可刷新）；页面下方是 <b>人工触达 · 非邮箱线索</b> 工作台（见下方说明）。</td></tr>
+          <tr><td><b>数据看板</b></td><td>汇总线索、开发信、回复、订单等指标与转化漏斗，用于复盘每个环节的转化情况。</td></tr>
+        </tbody>
+      </table></div>
+      <div class="tile" style="margin-top:12px"><b>🤝 人工触达 · 非邮箱线索（私域运营页下方）</b>
+        <p style="font-size:13px;margin:8px 0 0">没有公开邮箱、只有电话 / WhatsApp / LinkedIn / 联系表单的线索不会收到自动开发信，也不该被遗忘。私域运营页下方的「人工触达 · 非邮箱线索」把它们按<b>质量分从高到低</b>排成待办（未触达在前，已触达在后；超过 3 天没有新进展的标「可再跟一次」）：</p>
+        <ul style="font-size:13px;margin:8px 0 0;padding-left:18px">
+          <li><b>按渠道生成话术：</b>点 <span class="ui pri">话术与记录</span> 展开面板，按该线索已有的公开渠道切换 —— <b>WhatsApp</b>（短消息，约 55 词以内）、<b>LinkedIn</b>（专业私信 / 连接附言）、<b>电话</b>（30 秒开场口播脚本：开场 / 来意 / 一个问题 / 收尾）、<b>联系表单</b>（留言，请对方转采购负责人）。有可用大模型时按目标市场语言与商务习惯生成，也可点 <span class="ui">换一条</span> 重新生成；未配置模型或额度用完时给出标注「通用模板」的英文模板，可直接修改使用。话术同样不编造价格、MOQ、交期、资质，不出现报价 / 目录 / 折扣 / 催单字样。</li>
+          <li><b>复制后人工发送：</b>点 <span class="ui pri">复制话术</span>，到 WhatsApp / LinkedIn / 官网表单由业务员本人发送——系统<b>不自动发消息、不自动提交表单</b>。</li>
+          <li><b>记一笔触达：</b>发完在面板下方填一句备注（可留空）点 <span class="ui pri">✓ 记一笔触达</span>：系统写入客户 360° 的跟进时间线（电话 / WhatsApp / LinkedIn / 联系表单），并把「新线索」自动推进到「已联系」；再次触达只追加记录，不重复推进阶段。</li>
+          <li><b>与线索库同步：</b>对应线索的阶段标签与最近活跃时间同步更新；对方回应后补上真实邮箱，即可进入自动开发信流程。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 6 ============ -->
+    <section class="chapter" id="s6">
+      <div class="ch-head"><div class="ch-num">6</div><div><h2>线索与邮箱规则（重点）</h2><p>平台不预测、不拼接邮箱；只接受来自真实页面或可靠来源的邮箱。</p></div></div>
+      <div class="grid g2">
+        <div class="tile"><b>✅ 认可的三种真实来源</b>
+          <ul style="font-size:13px;margin:8px 0 0;padding-left:18px">
+            <li><b>官网公开抓取：</b>系统访问客户官网首页、联系页、关于页 / Impressum 页（最多 4 页），从页面实际内容（<code>mailto:</code> 链接、正文、Cloudflare 加密地址）提取邮箱，并记录<b>来源页面链接</b>，可点击核验。</li>
+            <li><b>可靠数据源提供：</b>企业可在 <span class="path">发信设置 → 邮箱搜索来源</span> 配置本企业专用的 Apollo API Key（保存时须通过连通性验证）；官网公开页面找不到时，系统才按客户域名查询，并保存数据源给出的邮箱与<b>真实来源链接</b>。若 Apollo 没有返回可核验的具体来源页，系统会留空并标注「来源页未返回」，<b>不会用拼接的查询页冒充证据页</b>；这类邮箱在质量分的「可核验」项上会扣分，请人工核实后再开发。不填 Key 时默认使用系统数据获取方式（内置买家池/官网抓取），不影响基本使用。Key 只存服务端，页面仅显示尾号，其它企业不可见。</li>
+            <li><b>人工录入：</b>你通过名片、邮件往来、展会等可靠渠道核实后填写的真实邮箱。</li>
+          </ul>
+        </div>
+        <div class="tile"><b>🚫 明确不做的事</b>
+          <ul style="font-size:13px;margin:8px 0 0;padding-left:18px">
+            <li>不按域名拼接 <code>sales@域名</code>、<code>info@域名</code> 等推测地址；</li>
+            <li>不预填、不兜底任何猜测地址，历史推测来源邮箱会被自动清空；</li>
+            <li>官网公开页面找不到、且已配置的可靠数据源也没有结果时，<b>不会猜测邮箱</b>：若页面上有公开电话 / WhatsApp / LinkedIn / 联系表单则收录为「非邮箱线索」供人工触达；什么可核验联系方式都没有才不收录并提示人工核实；</li>
+            <li>发送邮件只使用线索库中的真实邮箱；没有真实邮箱就拒绝发送，非邮箱线索绝不自动写信、不自动发信。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="tip"><span class="ic">💡</span><div><b>为什么这么严格？</b>猜测出来的邮箱大量退信，会拉低企业域名的发信信誉，甚至导致邮箱被服务商限制。只保留可核验的真实邮箱，才能保证送达率与账号安全。</div></div>
+      <div class="tile" style="margin-top:12px"><b>📇 非邮箱线索池（只人工触达）</b>
+        <p style="font-size:13px;margin:8px 0 0">很多海外采购商不在官网挂邮箱，只留电话、WhatsApp、LinkedIn 或联系表单。系统现在会在访问官网公开页面时同步提取这些<b>页面上真实出现</b>的联系方式并入库：</p>
+        <ul style="font-size:13px;margin:8px 0 0;padding-left:18px">
+          <li><b>公开电话：</b><code>tel:</code> 链接或页面上的国际格式号码（+ / 00 开头，7–15 位）；</li>
+          <li><b>WhatsApp：</b><code>wa.me</code> / <code>api.whatsapp.com</code> 链接；</li>
+          <li><b>LinkedIn：</b><code>linkedin.com/company</code> 公司页优先，其次个人页；</li>
+          <li><b>联系表单：</b>页面上带邮箱 / 留言字段的表单所在页面。</li>
+        </ul>
+        <p style="font-size:13px;margin:8px 0 0">线索库会标注「待补邮箱 · 非邮箱线索 · 仅人工触达，不自动发信」，可按「非邮箱线索（待补邮箱）」筛选，点电话 / WhatsApp / LinkedIn / 联系表单即可直接人工触达，核实到真实邮箱后点「补邮箱」即进入自动开发流程。手动添加线索时同样适用：留空邮箱只填官网，先找公开邮箱，没有邮箱但有上述公开联系方式也会入库，二者都没有才拒绝并提示人工核实。CSV 导出同步包含这四列。这些线索的逐个人工触达（按渠道生成话术、复制、发送后记一笔）请到「私域运营 → 人工触达 · 非邮箱线索」工作台。每触达一次系统会写入客户跟进时间线并把「新线索」推进到「已联系」。</p>
+      </div>
+      <p>部分企业官网不公开邮箱、需要浏览器渲染或有反爬：若企业配置了 Apollo Key（或平台已启用共享 Apollo Key），系统会自动用它兜底并记录来源；若仍未找到，会明确提示未找到公开邮箱，此时请从可靠渠道核实后，在线索库点 <span class="ui">改</span> 手动填写真实邮箱，或先用已收录的公开电话 / WhatsApp / LinkedIn / 联系表单人工触达。</p>
+    </section>
+
+    <!-- ============ 7 ============ -->
+    <section class="chapter" id="s7">
+      <div class="ch-head"><div class="ch-num">7</div><div><h2>数据隔离与安全</h2><p>多租户架构下，各企业的数据与配置相互独立。</p></div></div>
+      <ul>
+        <li><b>独立业务库：</b>每家企业的线索、开发信、产品、订单、画像、SMTP、AI Key 等保存在各自独立的数据库文件中；主库只保存企业、账号、会话与平台操作日志。企业之间在物理层面互相不可见。</li>
+        <li><b>会话与令牌：</b>所有业务功能均需登录后才能访问，未登录无法查看或操作任何企业数据。</li>
+        <li><b>强制改密：</b>仍在使用初始密码的账号，在完成改密前无法使用任何业务功能。</li>
+        <li><b>停用即时生效：</b>平台停用某企业后，该企业全部登录会话立即失效，页面会提示「该企业账号已停用，请联系平台管理员」。</li>
+        <li><b>凭据保护：</b>密码只存哈希；AI Key、发信授权码与 Apollo Key 只保存在服务端，页面仅显示尾号或脱敏状态。</li>
+        <li><b>操作留痕：</b>改密、团队变更、平台开通 / 停用 / 重置等操作写入操作日志。</li>
+      </ul>
+      <div class="note"><span class="ic">ℹ️</span><div>请勿在公共电脑勾选「30 天内记住我」；离开工位请退出登录。企业管理员应为本企业每位同事分配独立账号，便于权限控制与操作追溯。</div></div>
+    </section>
+
+    <!-- ============ 8 ============ -->
+    <section class="chapter" id="s8">
+      <div class="ch-head"><div class="ch-num">8</div><div><h2>常见问题 FAQ</h2><p>遇到报错或卡住时，先在这里找答案。</p></div></div>
+
+      <details class="faq" open><summary>登录时提示「该用户名在多个企业下存在，请填写企业代码后再登录」怎么办？</summary><div class="faq-body"><p>说明有多家企业都用了同一个用户名。在登录页「企业代码」栏填入平台分配给你的企业代码再登录即可。不确定企业代码时，请查看开通通知或联系平台管理员。</p></div></details>
+
+      <details class="faq"><summary>登录提示「该企业账号已停用，请联系平台管理员」？</summary><div class="faq-body"><p>你所在企业已被平台停用（例如套餐到期或暂停服务）。企业数据仍完整保留，请联系平台管理员恢复启用；启用后用原账号密码即可继续使用。</p></div></details>
+
+      <details class="faq"><summary>登录时提示「企业账号尚未完成邮箱验证」或「邮箱尚未验证」？</summary><div class="faq-body"><p>说明你注册的企业账号还没有完成邮箱验证。请打开注册邮箱中的验证链接（链接 24 小时内有效）完成验证，然后再登录；没收到或链接已过期，可在登录页点「重新发送验证邮件」获取新链接。</p></div></details>
+
+      <details class="faq"><summary>忘记密码 / 没收到重置密码邮件？</summary><div class="faq-body"><p>在登录页点「忘记密码？」，输入<b>当前绑定的登录邮箱</b>后提交：系统会向该邮箱发送重置密码链接（60 分钟内有效、仅可使用一次）。请填当前邮箱——若账号改过邮箱，旧邮箱已不再关联本账号，需用新邮箱申请；改邮箱之前发出的链接会立即作废。如果收不到，请检查垃圾邮件箱；仍收不到，说明平台可能尚未配置「系统邮件发信设置」，请联系平台管理员配置，或由平台管理员在控制台点「发送改密链接」。<b>企业成员</b>若已由管理员绑定邮箱，可同样自助找回；未绑定邮箱的成员请让企业管理员在「团队账号」中重置密码，或先为其绑定邮箱。</p></div></details>
+
+      <details class="faq"><summary>AI 功能提示「使用次数已用完」或「已为其它尚未体验的 AI 功能保留」？</summary><div class="faq-body"><p>新企业共有 10 次 AI 体验，系统会为还没体验过的 AI 功能各保留 1 次，确保 8 个 AI 功能每个都至少能用一次。请先到「AI 设置」页查看「AI 使用量与核算」卡片，优先使用标记为「可用 · 保留 1 次」的功能；如确实需要更多次数，可联系平台管理端直接增额或授权；收到线下授权码时，企业管理员也可在「订阅与授权」的折叠备用入口兑换（本周期重新分配），或在「AI 设置」填写企业自己的 API Key（填写后不再受次数限制）。</p></div></details>
+      <details class="faq"><summary>提示「企业订阅已到期」或顶部显示「临期 / 体验版」？</summary><div class="faq-body"><p>体验版（尚未正式开通）不会拦截业务功能，只是使用默认体验次数；顶部横幅提示由平台管理端直接开通。正式订阅剩余 ≤ 7 天为临期，页面会提示剩余天数，平台也会向管理员邮箱发送续费提醒。已到期后登录仍可进入，但业务功能会被拦截并弹出到期提示层；平台管理端直接续费后，点「刷新授权状态」或等待每 10 秒自动检查即可恢复，无需输入授权码；普通成员请联系平台管理员处理。</p></div></details>
+      <details class="faq"><summary>平台管理员如何确认改密 / 验证 / 续费提醒邮件是否已发出？</summary><div class="faq-body"><p>企业用户自助「忘记密码」、注册验证由系统自动发信，无需管理员审批，也不会自动回复邮件；平台管理员在控制台点企业行的「发送改密链接」后需在确认框点「确定」，系统会立即同步发信并返回结果。所有系统邮件（注册验证 / 找回密码 / 平台改密链接 / 订阅续费提醒）都会写入平台控制台「系统邮件发送记录」，包含收件邮箱、用途、企业、触发方（用户自助 / 平台管理员 / 系统自动）、结果（已发送 / 未真实发送 / 发送失败）与原因，管理员可在该记录中逐条核对。若显示「未真实发送」或「发送失败」，请先检查「系统邮件发信设置」是否已配置并保存。</p></div></details>
+
+      <details class="faq"><summary>登录成功却停在「设置登录凭据」页面，/ 接口提示「当前仍在使用默认密码」？</summary><div class="faq-body"><p>这是首次登录强制改密。请设置至少 8 位、同时包含字母和数字的新密码（不能与初始密码相同）并保存；改完会自动进入系统。如果忘记了当前密码，企业成员请联系企业管理员在「团队账号」重置密码。</p></div></details>
+
+      <details class="faq"><summary>提示「连续输错 5 次锁定 5 分钟」？</summary><div class="faq-body"><p>为防暴力破解，同一 IP + 企业代码 + 用户名连续输错 5 次会锁定 5 分钟。等待提示的秒数结束后重试；忘记密码请让管理员重置。注意大小写与首尾空格。</p></div></details>
+
+      <details class="faq"><summary>点击发信设置 / AI 设置 / 团队账号没反应或提示「仅企业管理员可操作此功能」？</summary><div class="faq-body"><p>你当前是普通成员账号。团队账号、发信设置、AI 设置与 Outlook 授权仅企业管理员可操作。请让企业管理员调整你的角色为管理员，或由管理员完成相应配置。</p></div></details>
+
+      <details class="faq"><summary>AI 设置页显示「AI 未配置（本地规则模式）」？</summary><div class="faq-body"><p>表示当前企业还没有可用的大模型 Key，系统会使用本地写手 / 本地模板生成内容，流水线与发信仍可正常进行。企业默认使用「自动」通道（仅平台共享 DeepSeek，免填 Key），也可选择「仅平台 DeepSeek」或填写自己的 DeepSeek / OpenAI Key；平台不可用或本地无法访问时请填写自己的 Key。WorkBuddy 云 AI 已停用。点击「保存并测试连接」可验证 Key 是否可用。</p></div></details>
+
+      <details class="faq"><summary>添加线索时提示「系统已检查官网公开页面，没有找到公开邮箱」？</summary><div class="faq-body"><p>系统按「不预测邮箱」规则只检查了该官网的公开页面（首页 / 联系 / 关于页），确实没有公开邮箱，也没有公开电话 / WhatsApp / LinkedIn / 联系表单。请打开客户官网的联系页、或通过可靠渠道核实到真实邮箱后，把邮箱直接填在线索里再保存；若页面只有电话、WhatsApp、LinkedIn 或表单，系统会自动收录为非邮箱线索（仅人工触达、不自动发信），无需手动录入。</p></div></details>
+
+      <details class="faq"><summary>发送邮件失败或提示「今日发信已达上限」？</summary><div class="faq-body"><p>先看报错类型：<b>今日发信已达上限</b> —— 企业当天发送量达到平台配置的配额，请联系平台管理员调整或次日再试；<b>未配置发信</b> —— 先到「发信设置」配置 SMTP 或完成 Outlook 授权并发送测试邮件；<b>没有真实收件邮箱</b> —— 该客户线索缺少真实邮箱，请先在线索库补全；<b>邮箱服务商拒绝</b> —— 检查授权码 / 应用密码是否正确、是否开启了 SMTP、或是否触发邮箱服务商自身的发送频率限制。</p></div></details>
+
+      <details class="faq"><summary>页面打不开、样式错乱或一直加载中？</summary><div class="faq-body"><p>建议使用 Chrome / Edge 最新版浏览器并刷新一次（Ctrl + F5）；检查网络是否可访问平台地址；若管理员发给你的是带分享参数的链接，请确保完整复制（包含参数）再打开。仍无法解决请联系平台管理员。</p></div></details>
+
+      <details class="faq"><summary>如何给新客户开通账号？开通后要交付什么？</summary><div class="faq-body"><p>由平台超管在「平台控制台」点「＋ 开通新企业」，填写企业名称、企业代码、管理员用户名与配额后确认。把凭据框里的 <b>登录地址、企业代码、管理员账号、初始密码</b> 通过安全渠道发给客户，并提醒客户首次登录必须改密，然后按本手册第 4 章「企业上手五步」完成基础信息、产品、AI 与发信配置。</p></div></details>
+
+      <details class="faq"><summary>企业代码可以修改吗？</summary><div class="faq-body"><p>企业代码开通后<b>不可修改</b>（它是企业登录与数据定位的标识）。可以修改的是企业名称、套餐、联系人、配额与启用状态。</p></div></details>
+    </section>
+
+    <!-- ============ 9 ============ -->
+    <section class="chapter" id="s9">
+      <div class="ch-head"><div class="ch-num">9</div><div><h2>快捷入口</h2><p>以下链接与本手册同域，点击即可跳转；带分享码打开时链接会自动携带分享码。</p></div></div>
+      <div class="grid g3">
+        <div class="tile"><b>登录页</b><p>企业客户填写企业代码登录；平台管理员留空。</p><p style="margin-top:10px"><a class="btn btn-primary" style="padding:7px 14px;font-size:13px" href="/" data-home>打开登录页 →</a></p></div>
+        <div class="tile"><b>工作台</b><p>登录后按身份自动进入企业工作台或平台控制台。</p><p style="margin-top:10px"><a class="btn btn-primary" style="padding:7px 14px;font-size:13px" href="/" data-home>进入工作台 →</a></p></div>
+        <div class="tile"><b>本手册</b><p>可收藏本页或分享给同事；支持浏览器打印 / 导出 PDF。</p><p style="margin-top:10px"><a class="btn" style="padding:7px 14px;font-size:13px;background:var(--primary-l);color:var(--primary-d)" href="/guide" data-guide>复制 / 打开手册链接 →</a></p></div>
+      </div>
+      <div class="note" style="margin-top:16px"><span class="ic">🔗</span><div><b>显式访问链接：</b>手册固定地址为 <code id="guideUrlText">/guide</code>（与平台同域名，例如 <code>https://你的平台域名/guide</code>）。登录页底部与登录后的左侧栏、顶栏、平台控制台都有「使用手册 / 新手指南」入口，可随时打开本页。</div></div>
+    </section>
+  </main>
+</div>
+
+<footer class="g-foot">
+  <div>© 2026 AutoLeads AI · 多租户智能获客平台 · 使用手册 / 新手指南</div>
+  <div class="fl">
+    <a href="/" data-home>登录页</a>
+    <a href="/" data-home>工作台</a>
+    <a href="#s1">回到顶部</a>
+  </div>
+</footer>
+<a class="to-top" href="#s1" aria-label="回到顶部" title="回到顶部">↑</a>
+
+<script>
+(function(){
+  try{
+    var sc = new URLSearchParams(location.search).get('sharecode') || '';
+    var suffix = sc ? ('?sharecode=' + encodeURIComponent(sc)) : '';
+    document.querySelectorAll('a[data-home]').forEach(function(a){ a.href = '/' + suffix; });
+    document.querySelectorAll('a[data-guide]').forEach(function(a){ a.href = '/guide' + suffix; });
+    var el = document.getElementById('guideUrlText');
+    if(el) el.textContent = '/guide' + suffix;
+    if(sc && history.replaceState){ try{ history.replaceState(null, '', '/guide' + suffix); }catch(_){} }
+  }catch(_){}
+
+  // 目录高亮
+  try{
+    var heads = Array.prototype.slice.call(document.querySelectorAll('section.chapter, h3.sec[id]'));
+    var links = Array.prototype.slice.call(document.querySelectorAll('.toc a[data-toc], .toc a.toc-sub'));
+    if('IntersectionObserver' in window && heads.length && links.length){
+      var map = {};
+      links.forEach(function(a){ var id = (a.getAttribute('href')||'').replace('#',''); if(id) map[id] = a; });
+      var io = new IntersectionObserver(function(entries){
+        entries.forEach(function(en){
+          if(en.isIntersecting){
+            links.forEach(function(a){ a.classList.remove('on'); });
+            var a = map[en.target.id];
+            if(a) a.classList.add('on');
+          }
+        });
+      }, { rootMargin: '-15% 0px -70% 0px', threshold: 0 });
+      heads.forEach(function(h){ io.observe(h); });
+    }
+  }catch(_){}
+})();
+</script>
+</body>
+</html>

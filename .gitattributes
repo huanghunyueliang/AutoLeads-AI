@@ -1,0 +1,14 @@
+# 统一换行符，避免跨平台协作时产生整文件差异
+* text=auto
+
+# 明确按文本处理
+*.py    text
+*.html  text
+*.md    text
+*.bat   text eol=crlf
+*.txt   text
+
+# 二进制文件（如有）不转换
+*.png binary
+*.jpg binary
+*.db  binary
